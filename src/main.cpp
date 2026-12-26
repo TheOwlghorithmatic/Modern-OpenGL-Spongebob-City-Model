@@ -60,7 +60,7 @@ int main() {
         // Placeholder pineapple box
         glm::mat4 boxM = glm::scale(glm::translate(glm::mat4(1.0f), {0.0f, 0.5f, 0.0f}), {2.0f, 3.0f, 2.0f});
         shader.setMat4("model", boxM);
-        shader.setVec3("objectColor", {0.95f, 0.72f, 0.15f});
+        shader.setVec3("objectColor", {0.95f, 0.0, 0.0f});
         glDrawArrays(GL_TRIANGLES, 0, (int)cubeVerts.size());
 
         glfwSwapBuffers(win);
