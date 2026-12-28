@@ -54,7 +54,7 @@ int main() {
     Shader terrainShader("shaders/basic.vert", "shaders/terrain.frag");
     Shader waterShader("shaders/water.vert", "shaders/water.frag");
     Shader skyShader("shaders/sky.vert", "shaders/sky.frag");
-    Texture sand("C:/opengl/Modern-OpenGL-Spongebob-City-Model/assets/textures/sand.jpeg");
+    Texture sand("assets/textures/sand.jpeg");
 
     unsigned int skyVAO;
     glGenVertexArrays(1, &skyVAO);
