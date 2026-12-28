@@ -41,6 +41,9 @@ int main() {
     glEnable(GL_DEPTH_TEST);
 
     Mesh cubeMesh(Primitives::makeCube());
+    Mesh cylMesh(Primitives::makeCylinder());
+    Mesh sphereMesh(Primitives::makeSphere());
+    Mesh coneMesh(Primitives::makeCone());
     Shader shader("shaders/basic.vert", "shaders/basic.frag");
 
     float lastTime = (float)glfwGetTime();
