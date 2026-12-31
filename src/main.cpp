@@ -10,6 +10,8 @@
 #include "geometry/Primitives.h"
 #include "world/Terrain.h"
 #include "world/House.h"
+#include "world/KrustyKrab.h"
+
 
 Camera cam;
 bool firstMouse = true;
@@ -60,7 +62,6 @@ int main()
 
     PineappleHouse pineappleHouse({pineappleX, Terrain::heightAt(pineappleX, pineappleZ), pineappleZ});
     RockHouse rockHouse({rockX, Terrain::heightAt(rockX, rockZ), rockZ});
-    // فعّلي السطرين التاليين بعد إضافة كلاس DomeHouse في House.h:
     DomeHouse domeHouse({domeX, Terrain::heightAt(domeX, domeZ), domeZ}, 10.5f);
 
     Mesh ground(Terrain::makeGround());
@@ -99,7 +100,6 @@ int main()
         if (glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS)
             cam.moveUp(-dt);
 
-        // keep the camera inside the world, above the ground, under the water
         float limit = Terrain::HALF_SIZE - 2.0f;
         cam.pos.x = std::clamp(cam.pos.x, -limit, limit);
         cam.pos.z = std::clamp(cam.pos.z, -limit, limit);
@@ -107,7 +107,6 @@ int main()
         cam.pos.y = std::clamp(cam.pos.y, floorY, waterLevel - 1.0f);
         pineappleHouse.collide(cam.pos);
         rockHouse.collide(cam.pos);
-        // domeHouse.collide(cam.pos);
 
         int width, height;
         glfwGetFramebufferSize(win, &width, &height);
@@ -120,7 +119,6 @@ int main()
         glm::mat4 proj = glm::perspective(glm::radians(60.0f), aspect, 0.1f, 300.0f);
         glm::mat4 view = cam.getViewMatrix();
 
-        // 1) background
         glDisable(GL_DEPTH_TEST);
         glDisable(GL_BLEND);
         skyShader.use();
@@ -130,7 +128,6 @@ int main()
         glDrawArrays(GL_TRIANGLES, 0, 3);
         glEnable(GL_DEPTH_TEST);
 
-        // 2) sand
         terrainShader.use();
         terrainShader.setMat4("projection", proj);
         terrainShader.setMat4("view", view);
@@ -140,23 +137,18 @@ int main()
         sand.bind();
         ground.draw();
 
-        // 3) opaque objects
+        // 3) objects
         shader.use();
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
         shader.setVec3("cameraPos", cam.pos);
-        shader.setFloat("alpha", 1.0f);
-        shader.setInt("patternMode", 0);
 
-        glm::mat4 boxM = glm::scale(glm::translate(glm::mat4(1.0f), {0.0f, 1.5f, 0.0f}), {2.0f, 3.0f, 2.0f});
-        shader.setMat4("model", boxM);
-        shader.setVec3("objectColor", {0.95f, 0.0f, 0.0f});
-        cubeMesh.draw();
+        float krabY = Terrain::heightAt(0.0f, 0.0f);
+        KrustyKrab::draw(shader, cubeMesh, cylinderMesh, {0.0f, krabY, 0.0f});
 
         pineappleHouse.draw(shader, shapes);
         rockHouse.draw(shader, shapes);
 
-        //4) dome house (contains internal glass blending)
         shader.use();
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
@@ -165,7 +157,6 @@ int main()
         shader.setInt("patternMode", 0);
         domeHouse.draw(shader, shapes);
 
-        // 5) transparent water surface
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
