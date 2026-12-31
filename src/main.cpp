@@ -10,6 +10,7 @@
 #include "geometry/Primitives.h"
 #include "world/Terrain.h"
 #include "world/House.h"
+#include "world/KrustyKrab.h"
 
 Camera cam;
 bool firstMouse = true;
@@ -58,13 +59,11 @@ int main()
     float rockX = -33.0f, rockZ = -33.0f;
     float domeX = -15.0f, domeZ = -33.0f;
     float chumX = -30.0f, chumZ = -10.0f; // عدّلي المكان حسب ترتيب الشارع اللي بدك ياه
-    
+
     PineappleHouse pineappleHouse({pineappleX, Terrain::heightAt(pineappleX, pineappleZ), pineappleZ});
     RockHouse rockHouse({rockX, Terrain::heightAt(rockX, rockZ), rockZ});
-    // فعّلي السطرين التاليين بعد إضافة كلاس DomeHouse في House.h:
     DomeHouse domeHouse({domeX, Terrain::heightAt(domeX, domeZ), domeZ}, 10.5f);
-    ChumBucket chumBucket({chumX, Terrain::heightAt(chumX, chumZ), chumZ}, 7.0f);
-
+    ChumBucket chumBucket({chumX, Terrain::heightAt(chumX, chumZ), chumZ}, 4.0f);
 
     Mesh ground(Terrain::makeGround());
     const float waterLevel = 30.0f;
@@ -102,12 +101,12 @@ int main()
         if (glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS)
             cam.moveUp(-dt);
 
-        // keep the camera inside the world, above the ground, under the water
         float limit = Terrain::HALF_SIZE - 2.0f;
         cam.pos.x = std::clamp(cam.pos.x, -limit, limit);
         cam.pos.z = std::clamp(cam.pos.z, -limit, limit);
         float floorY = Terrain::heightAt(cam.pos.x, cam.pos.z) + 1.5f;
         cam.pos.y = std::clamp(cam.pos.y, floorY, waterLevel - 1.0f);
+
         pineappleHouse.collide(cam.pos);
         rockHouse.collide(cam.pos);
         domeHouse.collide(cam.pos);
@@ -152,15 +151,13 @@ int main()
         shader.setFloat("alpha", 1.0f);
         shader.setInt("patternMode", 0);
 
-        glm::mat4 boxM = glm::scale(glm::translate(glm::mat4(1.0f), {0.0f, 1.5f, 0.0f}), {2.0f, 3.0f, 2.0f});
-        shader.setMat4("model", boxM);
-        shader.setVec3("objectColor", {0.95f, 0.0f, 0.0f});
-        cubeMesh.draw();
+        float krabY = Terrain::heightAt(0.0f, 0.0f);
+        KrustyKrab::draw(shader, cubeMesh, cylinderMesh, {0.0f, krabY, 0.0f});
 
         pineappleHouse.draw(shader, shapes);
         rockHouse.draw(shader, shapes);
 
-        // 4) dome house (contains internal glass blending)
+        // 4) dome house (contains internal glass blending) + chum bucket
         shader.use();
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
@@ -168,6 +165,9 @@ int main()
         shader.setFloat("alpha", 1.0f);
         shader.setInt("patternMode", 0);
         domeHouse.draw(shader, shapes);
+
+        shader.setFloat("alpha", 1.0f);
+        shader.setInt("patternMode", 0);
         chumBucket.draw(shader, shapes);
 
         // 5) transparent water surface

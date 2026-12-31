@@ -548,4 +548,4 @@ void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
 
     // 5. لوحة CHUM BUCKET
     pS(s.cube, {0.0f, 6.75f, frontZ + 0.08f}, {6.8f, 3.0f, 0.18f}, bucketDark * 0.92f);
-}
+} 
