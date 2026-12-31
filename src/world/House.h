@@ -40,3 +40,10 @@ public:
     using House::House;
     void draw(const Shader& sh, const Shapes& s) const override;
 };
+
+class ChumBucket : public House {
+public:
+    using House::House;
+    float doorAngle = 0.0f; // زاوية فتح الأبواب (للتفاعل لاحقاً)
+    void draw(const Shader& sh, const Shapes& s) const override;
+};

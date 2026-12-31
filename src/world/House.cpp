@@ -265,6 +265,8 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     const glm::vec3 doorWood(0.33f, 0.20f, 0.12f);
     const glm::vec3 frameBlue(0.18f, 0.34f, 0.78f);
     const glm::vec3 wheelGrey(0.42f, 0.48f, 0.56f);
+    const glm::vec3 pathColor(0.36f, 0.47f, 0.42f);
+    const glm::vec3 pathBorder(0.24f, 0.34f, 0.30f);
 
     const float domeRadius = 9.2f;
 
@@ -348,7 +350,7 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     const float gateYaw = 0.0f;
     const float gateR = 2.15f;
     const float gateLen = 3.6f;
-    const glm::vec3 gateBase(2.6f, 0.02f, 8.15f);
+    const glm::vec3 gateBase(0.25f, 0.02f, 11.5f);
 
     glm::mat4 gateMat = glm::translate(glm::mat4(1.0f), position + gateBase);
     gateMat = glm::rotate(gateMat, glm::radians(gateYaw), {0.0f, 1.0f, 0.0f});
@@ -402,7 +404,29 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     drawGateCube({ 0.00f, 1.05f, zFront - 0.05f}, {0.12f, 2.05f, 0.16f}, doorCol); // فاصل الضلفتين
     drawGateCube({ 0.00f, 1.65f, zFront - 0.05f}, {gateR * 1.65f, 0.14f, 0.16f}, doorCol);
     drawGateCube({ 0.00f, 0.95f, zFront - 0.05f}, {gateR * 1.65f, 0.12f, 0.16f}, doorCol);
+    // ممر الحجارة أمام البوابة الزجاجية مباشرة (يُرسَم قبل الأجزاء الشفافة)
+    const float pathStartZ = gateBase.z + gateLen * 0.5f + 0.9f;
+    const glm::vec2 pathOffsets[] = {
+        {0.00f, 0.0f},
+        {0.12f, 1.4f},
+        {-0.08f, 2.8f},
+        {0.18f, 4.2f},
+        {0.35f, 5.6f}
+    };
+    for (int i = 0; i < 5; ++i)
+    {
+        glm::vec3 localP(gateBase.x + pathOffsets[i].x, 0.04f, pathStartZ + pathOffsets[i].y);
+        glm::mat4 pm = glm::translate(glm::mat4(1.0f), position + localP);
+        pm = glm::rotate(pm, glm::radians(gateYaw), {0.0f, 1.0f, 0.0f});
 
+        sh.setMat4("model", glm::scale(pm, {2.1f, 0.08f, 1.55f}));
+        sh.setVec3("objectColor", pathBorder);
+        s.cube.draw();
+
+        sh.setMat4("model", glm::translate(glm::mat4(1.0f), {0.0f, 0.02f, 0.0f}) * glm::scale(pm, {1.75f, 0.08f, 1.25f}));
+        sh.setVec3("objectColor", pathColor);
+        s.cube.draw();
+    }
     // 5. الأجزاء الشفافة
     GLboolean prevBlend = glIsEnabled(GL_BLEND);
     glEnable(GL_BLEND);
@@ -434,4 +458,94 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     if (!prevBlend) {
         glDisable(GL_BLEND);
     }
+}
+
+void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
+    const glm::vec3 bucketDark(0.14f, 0.22f, 0.26f);
+    const glm::vec3 bucketRim(0.20f, 0.30f, 0.35f);
+    const glm::vec3 innerGlow(0.95f, 0.85f, 0.62f);
+    const glm::vec3 handleRed(0.84f, 0.22f, 0.14f);
+    const glm::vec3 gloveRed(0.76f, 0.18f, 0.12f);
+    const glm::vec3 gloveDark(0.45f, 0.10f, 0.08f);
+    const glm::vec3 doorGreen(0.56f, 0.62f, 0.44f);
+    const glm::vec3 doorFrame(0.24f, 0.28f, 0.26f);
+    const glm::vec3 windowGlow(0.72f, 0.90f, 0.86f);
+    const glm::vec3 signPurple(0.58f, 0.44f, 0.72f);
+
+    const float sc = 0.55f; // جرّبي 0.50f - 0.62f حسب ذوقك
+
+    auto pS = [&](const Mesh& mesh, glm::vec3 offset, glm::vec3 size,
+                  glm::vec3 color, float tilt = 0.0f, glm::vec3 axis = {0, 0, 1}) {
+        part(sh, mesh, offset * sc, size * sc, color, tilt, axis);
+    };
+
+    sh.setInt("patternMode", 0);
+    sh.setFloat("alpha", 1.0f);
+
+    // 1. جسم الدلو الرئيسي
+    pS(s.cylinder, {0.0f, 0.45f, 0.0f},  {11.6f, 0.9f,  11.6f}, bucketDark * 0.85f);
+    pS(s.cylinder, {0.0f, 5.2f,  0.0f},  {12.2f, 9.6f,  12.2f}, bucketDark);
+    pS(s.cylinder, {0.0f, 10.1f, 0.0f},  {13.0f, 0.85f, 13.0f}, bucketRim);
+    pS(s.cylinder, {0.0f, 10.35f, 0.0f}, {11.0f, 0.30f, 11.0f}, innerGlow);
+
+    // 2. المقبض القوسي الأحمر (تنعيم الحلقات حتى ما يبان مُقطّع)
+    const int handleSegs = 32;
+    const float hRadius = 6.9f;
+    const float hBaseY = 9.4f;
+    for (int i = 0; i <= handleSegs; ++i) {
+        float deg = (180.0f * i) / handleSegs;
+        float rad = glm::radians(deg);
+        float x = std::cos(rad) * hRadius;
+        float y = hBaseY + std::sin(rad) * 5.6f;
+        pS(s.cylinder, {x, y, 0.0f}, {0.65f, 1.35f, 0.65f}, handleRed, deg - 90.0f, {0, 0, 1});
+    }
+    pS(s.sphere, {-6.45f, 9.5f, 0.0f}, {1.5f, 1.5f, 1.5f}, bucketRim);
+    pS(s.sphere, { 6.45f, 9.5f, 0.0f}, {1.5f, 1.5f, 1.5f}, bucketRim);
+
+    // 3. القبضة الحمراء
+    const float fistY = 14.8f;
+    pS(s.cylinder, {0.0f, fistY + 2.6f, 0.0f}, {4.4f, 2.8f, 3.8f}, gloveDark);
+    pS(s.cylinder, {0.0f, fistY + 3.9f, 0.0f}, {5.2f, 0.9f, 4.4f}, gloveRed);
+    pS(s.sphere,   {0.0f, fistY + 0.3f, 0.0f}, {5.8f, 3.8f, 4.2f}, gloveRed);
+    for (int f = 0; f < 4; ++f) {
+        float fx = -1.65f + f * 1.10f;
+        pS(s.cylinder, {fx, fistY - 0.1f, 1.25f},  {1.05f, 2.6f, 1.35f}, gloveRed, 28.0f, {1, 0, 0});
+        pS(s.sphere,   {fx, fistY - 1.15f, 0.65f}, {1.05f, 1.0f, 1.15f}, gloveDark);
+    }
+    pS(s.cylinder, {2.35f, fistY + 0.25f, 1.65f}, {1.1f, 2.6f, 1.1f}, gloveRed, 68.0f, {0, 0, 1});
+
+    // 4. إطار الباب الأمامي والأبواب المزدوجة
+    const float frontZ = 6.12f;
+    pS(s.cube, {0.0f, 1.95f, frontZ}, {4.35f, 3.9f, 0.55f}, doorFrame);
+
+    auto drawDoorLeaf = [&](float sideSign) {
+        float leafW = 1.85f * sc;
+        float leafH = 3.55f * sc;
+        float hingeX = sideSign * 1.90f * sc;
+        glm::mat4 m = glm::translate(glm::mat4(1.0f), position + glm::vec3(hingeX, 0.15f * sc, (frontZ + 0.18f) * sc));
+        m = glm::rotate(m, glm::radians(-sideSign * doorAngle), {0.0f, 1.0f, 0.0f});
+        m = glm::translate(m, {-sideSign * leafW * 0.5f, leafH * 0.5f, 0.0f});
+
+        sh.setMat4("model", glm::scale(m, {leafW, leafH, 0.24f * sc}));
+        sh.setVec3("objectColor", doorGreen);
+        s.cube.draw();
+
+        glm::mat4 wm = glm::translate(m, {0.0f, 0.72f * sc, 0.14f * sc});
+        wm = glm::rotate(wm, glm::radians(90.0f), {1.0f, 0.0f, 0.0f});
+        sh.setMat4("model", glm::scale(wm, {0.82f * sc, 0.08f * sc, 0.82f * sc}));
+        sh.setVec3("objectColor", windowGlow);
+        s.cylinder.draw();
+
+        glm::mat4 hm = glm::translate(m, {-sideSign * 0.62f * sc, -0.15f * sc, 0.18f * sc});
+        sh.setMat4("model", glm::scale(hm, {0.16f * sc, 0.45f * sc, 0.16f * sc}));
+        sh.setVec3("objectColor", doorFrame);
+        s.cube.draw();
+    };
+    drawDoorLeaf(-1.0f);
+    drawDoorLeaf( 1.0f);
+
+    pS(s.cube, {0.0f, 1.15f, frontZ + 0.40f}, {2.1f, 0.68f, 0.10f}, signPurple);
+
+    // 5. لوحة CHUM BUCKET
+    pS(s.cube, {0.0f, 6.75f, frontZ + 0.08f}, {6.8f, 3.0f, 0.18f}, bucketDark * 0.92f);
 }

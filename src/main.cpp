@@ -57,11 +57,14 @@ int main()
     float pineappleX = -46.0f, pineappleZ = -31.0f;
     float rockX = -33.0f, rockZ = -33.0f;
     float domeX = -15.0f, domeZ = -33.0f;
-
+    float chumX = -30.0f, chumZ = -10.0f; // عدّلي المكان حسب ترتيب الشارع اللي بدك ياه
+    
     PineappleHouse pineappleHouse({pineappleX, Terrain::heightAt(pineappleX, pineappleZ), pineappleZ});
     RockHouse rockHouse({rockX, Terrain::heightAt(rockX, rockZ), rockZ});
     // فعّلي السطرين التاليين بعد إضافة كلاس DomeHouse في House.h:
     DomeHouse domeHouse({domeX, Terrain::heightAt(domeX, domeZ), domeZ}, 10.5f);
+    ChumBucket chumBucket({chumX, Terrain::heightAt(chumX, chumZ), chumZ}, 7.0f);
+
 
     Mesh ground(Terrain::makeGround());
     const float waterLevel = 30.0f;
@@ -107,7 +110,8 @@ int main()
         cam.pos.y = std::clamp(cam.pos.y, floorY, waterLevel - 1.0f);
         pineappleHouse.collide(cam.pos);
         rockHouse.collide(cam.pos);
-        // domeHouse.collide(cam.pos);
+        domeHouse.collide(cam.pos);
+        chumBucket.collide(cam.pos);
 
         int width, height;
         glfwGetFramebufferSize(win, &width, &height);
@@ -156,7 +160,7 @@ int main()
         pineappleHouse.draw(shader, shapes);
         rockHouse.draw(shader, shapes);
 
-        //4) dome house (contains internal glass blending)
+        // 4) dome house (contains internal glass blending)
         shader.use();
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
@@ -164,6 +168,7 @@ int main()
         shader.setFloat("alpha", 1.0f);
         shader.setInt("patternMode", 0);
         domeHouse.draw(shader, shapes);
+        chumBucket.draw(shader, shapes);
 
         // 5) transparent water surface
         glEnable(GL_BLEND);
