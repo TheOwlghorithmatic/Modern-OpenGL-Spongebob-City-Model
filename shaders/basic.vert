@@ -9,10 +9,12 @@ uniform mat4 projection;
 
 out vec3 vNormal;
 out vec3 vWorldPos;
+out vec2 vUV;
 
 void main() {
     vec4 worldPos = model * vec4(aPos, 1.0);
     vWorldPos = worldPos.xyz;
     vNormal = mat3(transpose(inverse(model))) * aNormal;
+    vUV = aUV;
     gl_Position = projection * view * worldPos;
 }

@@ -55,3 +55,7 @@ void Shader::setVec3(const char* name, const glm::vec3& v) const {
 void Shader::setFloat(const char* name, float v) const {
     glUniform1f(glGetUniformLocation(ID, name), v);
 }
+
+void Shader::setInt(const char* name, int v) const {
+    glUniform1i(glGetUniformLocation(ID, name), v);
+}

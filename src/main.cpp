@@ -9,20 +9,21 @@
 #include "core/Texture.h"
 #include "geometry/Primitives.h"
 #include "world/Terrain.h"
-
-
+#include "world/House.h"
 
 Camera cam;
 bool firstMouse = true;
 double lastX = 400.0, lastY = 300.0;
 
-
-void mouseCallback(GLFWwindow* win, double xpos, double ypos) {
-    if (glfwGetMouseButton(win, GLFW_MOUSE_BUTTON_RIGHT) != GLFW_PRESS) {
+void mouseCallback(GLFWwindow *win, double xpos, double ypos)
+{
+    if (glfwGetMouseButton(win, GLFW_MOUSE_BUTTON_RIGHT) != GLFW_PRESS)
+    {
         firstMouse = true;
         return;
     }
-    if (firstMouse) {
+    if (firstMouse)
+    {
         lastX = xpos;
         lastY = ypos;
         firstMouse = false;
@@ -34,19 +35,34 @@ void mouseCallback(GLFWwindow* win, double xpos, double ypos) {
     cam.processMouse(xoffset, yoffset);
 }
 
-int main() {
+int main()
+{
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
-    GLFWwindow* win = glfwCreateWindow(800, 600, "Bikini Bottom", nullptr, nullptr);
+    GLFWwindow *win = glfwCreateWindow(800, 600, "Bikini Bottom", nullptr, nullptr);
     glfwMakeContextCurrent(win);
     glfwSetCursorPosCallback(win, mouseCallback);
     gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
     glEnable(GL_DEPTH_TEST);
 
     Mesh cubeMesh(Primitives::makeCube());
+    Mesh cylinderMesh(Primitives::makeCylinder());
+    Mesh sphereMesh(Primitives::makeSphere());
+    Mesh coneMesh(Primitives::makeCone());
+    Shapes shapes{cubeMesh, cylinderMesh, sphereMesh, coneMesh};
+
+    float pineappleX = -46.0f, pineappleZ = -31.0f;
+    float rockX = -33.0f, rockZ = -33.0f;
+    float domeX = -15.0f, domeZ = -33.0f;
+
+    PineappleHouse pineappleHouse({pineappleX, Terrain::heightAt(pineappleX, pineappleZ), pineappleZ});
+    RockHouse rockHouse({rockX, Terrain::heightAt(rockX, rockZ), rockZ});
+    // فعّلي السطرين التاليين بعد إضافة كلاس DomeHouse في House.h:
+    DomeHouse domeHouse({domeX, Terrain::heightAt(domeX, domeZ), domeZ}, 10.5f);
+
     Mesh ground(Terrain::makeGround());
     const float waterLevel = 30.0f;
     Mesh water(Terrain::makeWater(waterLevel));
@@ -62,18 +78,26 @@ int main() {
 
     float lastTime = (float)glfwGetTime();
 
-    while (!glfwWindowShouldClose(win)) {
+    while (!glfwWindowShouldClose(win))
+    {
         float now = (float)glfwGetTime();
         float dt = now - lastTime;
         lastTime = now;
 
-        if (glfwGetKey(win, GLFW_KEY_ESCAPE) == GLFW_PRESS) glfwSetWindowShouldClose(win, true);
-        if (glfwGetKey(win, GLFW_KEY_W) == GLFW_PRESS) cam.moveForward(dt);
-        if (glfwGetKey(win, GLFW_KEY_S) == GLFW_PRESS) cam.moveForward(-dt);
-        if (glfwGetKey(win, GLFW_KEY_D) == GLFW_PRESS) cam.moveRight(dt);
-        if (glfwGetKey(win, GLFW_KEY_A) == GLFW_PRESS) cam.moveRight(-dt);
-        if (glfwGetKey(win, GLFW_KEY_Q) == GLFW_PRESS) cam.moveUp(dt);
-        if (glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS) cam.moveUp(-dt);
+        if (glfwGetKey(win, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+            glfwSetWindowShouldClose(win, true);
+        if (glfwGetKey(win, GLFW_KEY_W) == GLFW_PRESS)
+            cam.moveForward(dt);
+        if (glfwGetKey(win, GLFW_KEY_S) == GLFW_PRESS)
+            cam.moveForward(-dt);
+        if (glfwGetKey(win, GLFW_KEY_D) == GLFW_PRESS)
+            cam.moveRight(dt);
+        if (glfwGetKey(win, GLFW_KEY_A) == GLFW_PRESS)
+            cam.moveRight(-dt);
+        if (glfwGetKey(win, GLFW_KEY_Q) == GLFW_PRESS)
+            cam.moveUp(dt);
+        if (glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS)
+            cam.moveUp(-dt);
 
         // keep the camera inside the world, above the ground, under the water
         float limit = Terrain::HALF_SIZE - 2.0f;
@@ -81,10 +105,14 @@ int main() {
         cam.pos.z = std::clamp(cam.pos.z, -limit, limit);
         float floorY = Terrain::heightAt(cam.pos.x, cam.pos.z) + 1.5f;
         cam.pos.y = std::clamp(cam.pos.y, floorY, waterLevel - 1.0f);
+        pineappleHouse.collide(cam.pos);
+        rockHouse.collide(cam.pos);
+        // domeHouse.collide(cam.pos);
 
         int width, height;
         glfwGetFramebufferSize(win, &width, &height);
-        if (height > 0) glViewport(0, 0, width, height);
+        if (height > 0)
+            glViewport(0, 0, width, height);
         float aspect = height > 0 ? (float)width / height : 1.0f;
 
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -94,6 +122,7 @@ int main() {
 
         // 1) background
         glDisable(GL_DEPTH_TEST);
+        glDisable(GL_BLEND);
         skyShader.use();
         skyShader.setMat4("invViewProj", glm::inverse(proj * view));
         skyShader.setVec3("cameraPos", cam.pos);
@@ -111,19 +140,34 @@ int main() {
         sand.bind();
         ground.draw();
 
-        // 3) objects
+        // 3) opaque objects
         shader.use();
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
         shader.setVec3("cameraPos", cam.pos);
+        shader.setFloat("alpha", 1.0f);
+        shader.setInt("patternMode", 0);
 
         glm::mat4 boxM = glm::scale(glm::translate(glm::mat4(1.0f), {0.0f, 1.5f, 0.0f}), {2.0f, 3.0f, 2.0f});
         shader.setMat4("model", boxM);
         shader.setVec3("objectColor", {0.95f, 0.0f, 0.0f});
         cubeMesh.draw();
 
-        // 4) transparent water surface
+        pineappleHouse.draw(shader, shapes);
+        rockHouse.draw(shader, shapes);
+
+        //4) dome house (contains internal glass blending)
+        shader.use();
+        shader.setMat4("projection", proj);
+        shader.setMat4("view", view);
+        shader.setVec3("cameraPos", cam.pos);
+        shader.setFloat("alpha", 1.0f);
+        shader.setInt("patternMode", 0);
+        domeHouse.draw(shader, shapes);
+
+        // 5) transparent water surface
         glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         glDepthMask(GL_FALSE);
         waterShader.use();
         waterShader.setMat4("projection", proj);
