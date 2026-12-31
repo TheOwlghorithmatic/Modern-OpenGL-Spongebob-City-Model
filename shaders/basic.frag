@@ -49,10 +49,20 @@ void main() {
     float finalAlpha = (alpha <= 0.0001) ? 1.0 : alpha;
     if (patternMode == 3) {
         vec3 V = normalize(cameraPos - vWorldPos);
-        float fresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 2.4);
-        vec3 glassTint = mix(vec3(0.28, 0.68, 0.96), vec3(0.85, 0.95, 1.0), fresnel);
-        lit = mix(lit, glassTint, 0.65);
-        finalAlpha = clamp(finalAlpha + fresnel * 0.45, 0.15, 0.90);
+        vec3 H = normalize(lightDir + V);
+        float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
+
+        // Fresnel لحافة زجاجية واضحة
+        float fresnel = pow(1.0 - ndotv, 2.8);
+        // لمعة ضوئية (Specular) علوية تعطي إحساس الزجاج اللامع
+        float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.9;
+        // انعكاس ثانوي خفيف على الطرف العلوي
+        float rimTop = smoothstep(0.2, 0.9, N.y) * fresnel * 0.5;
+
+        vec3 glassBase = vec3(0.22, 0.62, 0.94);
+        vec3 glassEdge = vec3(0.82, 0.95, 1.0);
+        lit = mix(glassBase, glassEdge, clamp(fresnel * 0.85 + rimTop, 0.0, 1.0)) + vec3(1.0) * spec;
+        finalAlpha = clamp(finalAlpha * 0.75 + fresnel * 0.58 + spec * 0.45, 0.14, 0.92);
     }
 
     float fog = smoothstep(45.0, 170.0, length(vWorldPos - cameraPos));
