@@ -11,6 +11,8 @@
 #include "world/Terrain.h"
 #include "world/House.h"
 #include "world/KrustyKrab.h"
+#include "world/BoatLot.h"
+#include "world/GloveWorld.h"
 
 Camera cam;
 bool firstMouse = true;
@@ -80,6 +82,10 @@ int main()
 
     float lastTime = (float)glfwGetTime();
 
+    float doorOpen = 0.0f;
+    bool doorToggle = false;
+    bool fWasDown = false;
+
     while (!glfwWindowShouldClose(win))
     {
         float now = (float)glfwGetTime();
@@ -100,6 +106,20 @@ int main()
             cam.moveUp(dt);
         if (glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS)
             cam.moveUp(-dt);
+        bool fDown = glfwGetKey(win, GLFW_KEY_F) == GLFW_PRESS;
+        if (fDown && !fWasDown)
+            doorToggle = !doorToggle;
+        fWasDown = fDown;
+
+        glm::vec3 krabOrigin(0.0f, Terrain::heightAt(0.0f, 0.0f), 0.0f);
+        float distToKrab = glm::length(cam.pos - krabOrigin);
+        float targetDoor = (doorToggle || distToKrab < 10.0f) ? 1.0f : 0.0f;
+
+        float doorSpeed = 4.0f;
+        if (doorOpen < targetDoor)
+            doorOpen = std::min(targetDoor, doorOpen + dt * doorSpeed);
+        if (doorOpen > targetDoor)
+            doorOpen = std::max(targetDoor, doorOpen - dt * doorSpeed);
 
         float limit = Terrain::HALF_SIZE - 2.0f;
         cam.pos.x = std::clamp(cam.pos.x, -limit, limit);
@@ -152,7 +172,29 @@ int main()
         shader.setInt("patternMode", 0);
 
         float krabY = Terrain::heightAt(0.0f, 0.0f);
-        KrustyKrab::draw(shader, cubeMesh, cylinderMesh, {0.0f, krabY, 0.0f});
+        KrustyKrab::draw(shader, cubeMesh, cylinderMesh, krabOrigin, doorOpen);
+
+        float lotX = 28.0f, lotZ = 12.0f;
+        float lotY = std::max({
+            Terrain::heightAt(lotX, lotZ),
+            Terrain::heightAt(lotX - 16.0f, lotZ - 12.0f),
+            Terrain::heightAt(lotX + 16.0f, lotZ - 12.0f),
+            Terrain::heightAt(lotX - 16.0f, lotZ + 12.0f),
+            Terrain::heightAt(lotX + 16.0f, lotZ + 12.0f),
+            Terrain::heightAt(lotX, lotZ + 12.0f),
+            Terrain::heightAt(lotX + 3.1f, lotZ + 8.8f)
+        }) + 0.60f;
+        BoatLot::draw(shader, cubeMesh, cylinderMesh, {lotX, lotY, lotZ}, now);
+
+        float gloveX = 12.0f, gloveZ = -42.0f;
+        float gloveY = std::max({
+            Terrain::heightAt(gloveX, gloveZ),
+            Terrain::heightAt(gloveX - 18.0f, gloveZ - 14.0f),
+            Terrain::heightAt(gloveX + 18.0f, gloveZ - 14.0f),
+            Terrain::heightAt(gloveX - 18.0f, gloveZ + 14.0f),
+            Terrain::heightAt(gloveX + 18.0f, gloveZ + 14.0f)
+        }) + 0.5f;
+        GloveWorld::draw(shader, cubeMesh, cylinderMesh, sphereMesh, {gloveX, gloveY, gloveZ}, now);
 
         pineappleHouse.draw(shader, shapes);
         rockHouse.draw(shader, shapes);
@@ -169,6 +211,18 @@ int main()
         shader.setFloat("alpha", 1.0f);
         shader.setInt("patternMode", 0);
         chumBucket.draw(shader, shapes);
+
+        // 4b) transparent krusty krab glass
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glDepthMask(GL_FALSE);
+        shader.use();
+        shader.setMat4("projection", proj);
+        shader.setMat4("view", view);
+        shader.setVec3("cameraPos", cam.pos);
+        KrustyKrab::drawGlass(shader, cubeMesh, krabOrigin, doorOpen);
+        glDepthMask(GL_TRUE);
+        glDisable(GL_BLEND);
 
         // 5) transparent water surface
         glEnable(GL_BLEND);
