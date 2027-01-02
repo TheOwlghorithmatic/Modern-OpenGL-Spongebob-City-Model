@@ -121,6 +121,22 @@ int main()
             flyMode = true;
             cam.moveUp(-dt);
         }
+        // Look around with arrow keys (no mouse needed)
+        float lookSpeed = 600.0f * dt; // tweak higher/lower to taste
+        float xoff = 0.0f;
+        float yoff = 0.0f;
+
+        if (glfwGetKey(win, GLFW_KEY_LEFT) == GLFW_PRESS)
+            xoff -= lookSpeed;
+        if (glfwGetKey(win, GLFW_KEY_RIGHT) == GLFW_PRESS)
+            xoff += lookSpeed;
+        if (glfwGetKey(win, GLFW_KEY_UP) == GLFW_PRESS)
+            yoff += lookSpeed;
+        if (glfwGetKey(win, GLFW_KEY_DOWN) == GLFW_PRESS)
+            yoff -= lookSpeed;
+
+        if (xoff != 0.0f || yoff != 0.0f)
+            cam.processMouse(xoff, yoff);
 
         bool rPressed = (glfwGetKey(win, GLFW_KEY_R) == GLFW_PRESS);
         if (rPressed && !prevRPressed)

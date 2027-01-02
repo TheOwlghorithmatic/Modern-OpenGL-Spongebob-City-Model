@@ -2,6 +2,7 @@
 #include "House.h"
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <cmath>
 
@@ -9,14 +10,19 @@ static float rand01() {
     return static_cast<float>(std::rand()) / static_cast<float>(RAND_MAX);
 }
 
+static const float WAVE_AMP  = 3.2f;
+static const float WAVE_FREQ = 0.32f;
+
 void RocketPad::toggleLaunch() {
     if (!launching) {
         launching = true;
         velocity = 0.5f;
+        flightTime = 0.0f;
     } else {
         launching = false;
         rocketY = 0.0f;
         velocity = 0.0f;
+        flightTime = 0.0f;
         bubbles.clear();
     }
 }
@@ -25,7 +31,8 @@ void RocketPad::spawnBubble() {
     Bubble b;
     float rx = (rand01() - 0.5f) * 1.4f;
     float rz = (rand01() - 0.5f) * 1.4f;
-    b.pos = position + glm::vec3(rx, 0.7f + rocketY, rz);
+    float waveX = launching ? (std::sin(rocketY * WAVE_FREQ) * WAVE_AMP) : 0.0f;
+    b.pos = position + glm::vec3(waveX + rx, 0.7f + rocketY, rz);
     b.vel = glm::vec3((rand01() - 0.5f) * 1.5f, -2.0f + rand01() * 2.2f, (rand01() - 0.5f) * 1.5f);
     b.size = 0.30f + rand01() * 0.65f;
     b.maxLife = 1.6f + rand01() * 1.3f;
@@ -35,11 +42,13 @@ void RocketPad::spawnBubble() {
 
 void RocketPad::update(float dt) {
     if (launching) {
+        flightTime += dt;
         velocity += 3.4f * dt;
         rocketY += velocity * dt;
         if (rocketY > 38.0f) {
             rocketY = 0.0f;
             velocity = 0.5f;
+            flightTime = 0.0f;
         }
 
         spawnTimer += dt;
@@ -63,12 +72,12 @@ void RocketPad::update(float dt) {
 }
 
 void RocketPad::draw(const Shader& sh, const Shapes& s) const {
-    // قاعدة الإطلاق
+    // Launch pad colors
     const glm::vec3 padGrey(0.30f, 0.34f, 0.38f);
     const glm::vec3 padYellow(0.92f, 0.78f, 0.16f);
     const glm::vec3 towerRed(0.76f, 0.20f, 0.18f);
 
-    // ألوان الصاروخ
+    // Rocket colors
     const glm::vec3 rocketWhite(0.96f, 0.96f, 0.97f);
     const glm::vec3 noseRed(0.84f, 0.16f, 0.10f);
     const glm::vec3 collarSilver(0.68f, 0.72f, 0.76f);
@@ -77,7 +86,7 @@ void RocketPad::draw(const Shader& sh, const Shapes& s) const {
     const glm::vec3 nozzleSteel(0.32f, 0.35f, 0.40f);
     const glm::vec3 nozzleLip(0.55f, 0.58f, 0.62f);
 
-    // ألوان السمكة الذهبية للأجنحة
+    // Goldfish fin colors
     const glm::vec3 goldBase(0.96f, 0.68f, 0.14f);
     const glm::vec3 goldRim(1.00f, 0.87f, 0.38f);
 
@@ -96,7 +105,7 @@ void RocketPad::draw(const Shader& sh, const Shapes& s) const {
     sh.setInt("patternMode", 0);
     sh.setFloat("alpha", 1.0f);
 
-    // 1. قاعدة الإطلاق + برج التثبيت
+    // 1. Launch pad + tower (stays fixed)
     drawPart(s.cylinder, {0.0f, 0.25f, 0.0f}, {9.4f, 0.50f, 9.4f}, padGrey);
     drawPart(s.cylinder, {0.0f, 0.55f, 0.0f}, {6.6f, 0.25f, 6.6f}, padYellow);
     drawPart(s.cylinder, {0.0f, 0.68f, 0.0f}, {5.2f, 0.22f, 5.2f}, padGrey * 0.75f);
@@ -105,45 +114,57 @@ void RocketPad::draw(const Shader& sh, const Shapes& s) const {
     drawPart(s.cube, {-2.2f, 6.0f, 0.0f}, {2.4f, 0.28f, 0.32f}, padYellow);
     drawPart(s.cube, {-2.4f, 3.6f, 0.0f}, {2.0f, 0.28f, 0.32f}, padYellow);
 
-    // 2. جسم الصاروخ + مقدمة قمعية انسيابية كاملة (بدون شكل سهم)
-    const float ry = rocketY;
+    // 2. Rocket transform (sine wave X offset + banking tilt)
+    const float ry        = rocketY;
+    const float waveX     = launching ? (std::sin(ry * WAVE_FREQ) * WAVE_AMP) : 0.0f;
+    const float waveSlope = launching ? (std::cos(ry * WAVE_FREQ) * WAVE_AMP * WAVE_FREQ) : 0.0f;
+    const float bankDeg   = glm::clamp(std::atan(waveSlope) * (180.0f / 3.14159265f) * 0.65f, -28.0f, 28.0f);
 
-    drawPart(s.cylinder, {0.0f, 3.85f + ry, 0.0f}, {2.48f, 4.30f, 2.48f}, rocketWhite);
-    drawPart(s.cylinder, {0.0f, 5.98f + ry, 0.0f}, {2.58f, 0.24f, 2.58f}, collarSilver);
+    glm::mat4 rocketBase = glm::translate(glm::mat4(1.0f), position + glm::vec3(waveX, ry, 0.0f));
+    rocketBase = glm::rotate(rocketBase, glm::radians(-bankDeg), {0.0f, 0.0f, 1.0f});
 
-    // قمع كامل متدرج وموصول مباشرة بالبدن
-    drawPart(s.cone,     {0.0f, 7.38f + ry, 0.0f}, {2.50f, 2.75f, 2.50f}, noseRed);
+    auto drawRocketPart = [&](const Mesh& m, glm::vec3 offset, glm::vec3 size,
+                              glm::vec3 col, float angle = 0.0f, glm::vec3 axis = {0, 1, 0}) {
+        glm::mat4 mat = glm::translate(rocketBase, offset);
+        if (std::abs(angle) > 0.001f)
+            mat = glm::rotate(mat, glm::radians(angle), glm::normalize(axis));
+        sh.setMat4("model", glm::scale(mat, size));
+        sh.setVec3("objectColor", col);
+        m.draw();
+    };
 
-    // قاعدة سفلية + فوهة محرك معدنية متدرجة
-    drawPart(s.cylinder, {0.0f, 1.72f + ry, 0.0f}, {2.52f, 0.26f, 2.52f}, collarSilver);
-    drawPart(s.cylinder, {0.0f, 1.44f + ry, 0.0f}, {1.80f, 0.36f, 1.80f}, nozzleSteel);
-    drawPart(s.cylinder, {0.0f, 1.08f + ry, 0.0f}, {1.35f, 0.55f, 1.35f}, nozzleSteel * 0.82f);
-    drawPart(s.cylinder, {0.0f, 0.78f + ry, 0.0f}, {1.66f, 0.22f, 1.66f}, nozzleLip);
+    // Rocket body + nose cone
+    drawRocketPart(s.cylinder, {0.0f, 3.85f, 0.0f}, {2.48f, 4.30f, 2.48f}, rocketWhite);
+    drawRocketPart(s.cylinder, {0.0f, 5.98f, 0.0f}, {2.58f, 0.24f, 2.58f}, collarSilver);
+    drawRocketPart(s.cone,     {0.0f, 7.38f, 0.0f}, {2.50f, 2.75f, 2.50f}, noseRed);
 
-    // نافذة دائرية بارزة بإطار داكن
-    drawPart(s.sphere, {0.0f, 4.65f + ry, 1.18f}, {1.12f, 1.12f, 0.34f}, windowRimDark);
-    drawPart(s.sphere, {0.0f, 4.65f + ry, 1.26f}, {0.80f, 0.80f, 0.24f}, windowGlassDark);
+    // Lower collar + engine nozzle
+    drawRocketPart(s.cylinder, {0.0f, 1.72f, 0.0f}, {2.52f, 0.26f, 2.52f}, collarSilver);
+    drawRocketPart(s.cylinder, {0.0f, 1.44f, 0.0f}, {1.80f, 0.36f, 1.80f}, nozzleSteel);
+    drawRocketPart(s.cylinder, {0.0f, 1.08f, 0.0f}, {1.35f, 0.55f, 1.35f}, nozzleSteel * 0.82f);
+    drawRocketPart(s.cylinder, {0.0f, 0.78f, 0.0f}, {1.66f, 0.22f, 1.66f}, nozzleLip);
 
-    // 3. أجنحة الصاروخ (أصغر وانسيابية + مغلفة بنمط حراشف السمكة الذهبية)
+    // Window
+    drawRocketPart(s.sphere, {0.0f, 4.65f, 1.18f}, {1.12f, 1.12f, 0.34f}, windowRimDark);
+    drawRocketPart(s.sphere, {0.0f, 4.65f, 1.26f}, {0.80f, 0.80f, 0.24f}, windowGlassDark);
+
+    // 3. Rocket fins (attached to rocketBase so they tilt with it)
     sh.setInt("patternMode", 4);
     for (int i = 0; i < 3; ++i) {
         float deg = i * 120.0f;
         float rad = glm::radians(deg);
         glm::vec3 dir(std::cos(rad), 0.0f, std::sin(rad));
 
-        glm::mat4 wingBase = glm::translate(glm::mat4(1.0f), position + dir * 1.56f + glm::vec3(0.0f, 2.48f + ry, 0.0f));
+        glm::mat4 wingBase = glm::translate(rocketBase, dir * 1.56f + glm::vec3(0.0f, 2.48f, 0.0f));
         wingBase = glm::rotate(wingBase, glm::radians(-deg), {0.0f, 1.0f, 0.0f});
         wingBase = glm::rotate(wingBase, glm::radians(-12.0f), {0.0f, 0.0f, 1.0f});
 
-        // لوح الجناح الانسيابي (أصغر وأنحف)
         {
             glm::mat4 m = glm::scale(wingBase, {1.05f, 1.85f, 0.18f});
             sh.setMat4("model", m);
             sh.setVec3("objectColor", goldBase);
             s.cube.draw();
         }
-
-        // ذيل/نهاية مدببة ناعمة للأسفل
         {
             glm::mat4 m = glm::translate(wingBase, {0.08f, -1.22f, 0.0f});
             m = glm::rotate(m, glm::radians(180.0f), {1.0f, 0.0f, 0.0f});
@@ -155,7 +176,7 @@ void RocketPad::draw(const Shader& sh, const Shapes& s) const {
     }
     sh.setInt("patternMode", 0);
 
-    // 4. الفقاعات المتصاعدة بدل النار
+    // 4. Bubbles
     if (!bubbles.empty()) {
         GLboolean prevBlend = glIsEnabled(GL_BLEND);
         glEnable(GL_BLEND);

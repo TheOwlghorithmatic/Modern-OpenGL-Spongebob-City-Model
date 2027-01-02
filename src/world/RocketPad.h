@@ -18,6 +18,7 @@ public:
     glm::vec3 position;
     float rocketY = 0.0f;
     float velocity = 0.0f;
+    float flightTime = 0.0f;
     bool launching = false;
 
     explicit RocketPad(glm::vec3 pos) : position(pos) {}
