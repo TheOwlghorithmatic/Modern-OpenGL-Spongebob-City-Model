@@ -99,14 +99,16 @@ void main() {
         baseColor = mix(baseColor * 0.55, scCol, 0.92);
     }
 
-    float amb = mix(0.62, 0.14, nightFactor);
-    float dif = mix(0.40, 0.14, nightFactor);
+    float amb = mix(0.62, 0.20, nightFactor);
+    float dif = mix(0.40, 0.16, nightFactor);
     vec3 lit = baseColor * (amb + dif * smoothstep(0.45, 0.50, diff));
 
-    if (nightFactor > 0.01) {
-        lit += (pointLight(krustyLightPos, vec3(1.0, 0.76, 0.35), 32.0, N)
-              + pointLight(chumLightPos,   vec3(0.22, 0.95, 0.68), 24.0, N)
-              + pointLight(gloveLightPos,  vec3(1.0, 0.38, 0.78), 38.0, N)) * nightFactor;
+    // إضاءة خارجية خفيفة جداً على الواجهات (لا تطغى على ألوان الأثاث الداخلي)
+    if (nightFactor > 0.01 && patternMode != 3) {
+        vec3 extLights = (pointLight(krustyLightPos, vec3(1.0, 0.80, 0.45), 26.0, N) * 0.35
+                        + pointLight(chumLightPos,   vec3(0.35, 0.90, 0.78), 20.0, N) * 0.25
+                        + pointLight(gloveLightPos,  vec3(1.0, 0.48, 0.82), 38.0, N) * 0.75);
+        lit += extLights * nightFactor;
     }
 
     float finalAlpha = (alpha <= 0.0001) ? 1.0 : alpha;
@@ -119,11 +121,13 @@ void main() {
         float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.9;
         float rimTop = smoothstep(0.2, 0.9, N.y) * fresnel * 0.5;
 
-        vec3 glassBase = mix(vec3(0.22, 0.62, 0.94), vec3(1.0, 0.76, 0.32), nightFactor * 0.75);
-        vec3 glassEdge = mix(vec3(0.82, 0.95, 1.0),  vec3(1.0, 0.90, 0.58), nightFactor * 0.65);
+        vec3 glassBase = mix(vec3(0.22, 0.62, 0.94), vec3(0.36, 0.58, 0.72), nightFactor * 0.5);
+        vec3 glassEdge = mix(vec3(0.82, 0.95, 1.0),  vec3(1.00, 0.88, 0.62), nightFactor * 0.45);
         lit = mix(glassBase, glassEdge, clamp(fresnel * 0.85 + rimTop, 0.0, 1.0)) + vec3(1.0) * spec;
-        lit += glassBase * nightFactor * 0.55; // تسرب ضوء المطعم للخارج
-        finalAlpha = clamp(finalAlpha * 0.75 + fresnel * 0.58 + spec * 0.45 + nightFactor * 0.14, 0.14, 0.92);
+
+        vec3 leakTint = vec3(1.0, 0.84, 0.52);
+        lit += leakTint * nightFactor * 0.18;
+        finalAlpha = clamp(finalAlpha * 0.75 + fresnel * 0.55 + spec * 0.40, 0.14, 0.86);
     }
 
     lit += emissiveColor * emissiveStrength;
