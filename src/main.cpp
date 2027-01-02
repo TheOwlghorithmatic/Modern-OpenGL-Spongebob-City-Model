@@ -3,7 +3,6 @@
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
-#include <cmath>
 #include "core/Shader.h"
 #include "core/Mesh.h"
 #include "core/Camera.h"
@@ -14,7 +13,6 @@
 #include "world/KrustyKrab.h"
 #include "world/BoatLot.h"
 #include "world/GloveWorld.h"
-#include "world/RocketPad.h"
 
 Camera cam;
 bool firstMouse = true;
@@ -62,14 +60,12 @@ int main()
     float pineappleX = -46.0f, pineappleZ = -31.0f;
     float rockX = -33.0f, rockZ = -33.0f;
     float domeX = -15.0f, domeZ = -33.0f;
-    float chumX = -30.0f, chumZ = -10.0f;
-    float padX = 28.0f, padZ = -22.0f;
+    float chumX = -30.0f, chumZ = -10.0f; // عدّلي المكان حسب ترتيب الشارع اللي بدك ياه
 
     PineappleHouse pineappleHouse({pineappleX, Terrain::heightAt(pineappleX, pineappleZ), pineappleZ});
     RockHouse rockHouse({rockX, Terrain::heightAt(rockX, rockZ), rockZ});
     DomeHouse domeHouse({domeX, Terrain::heightAt(domeX, domeZ), domeZ}, 10.5f);
     ChumBucket chumBucket({chumX, Terrain::heightAt(chumX, chumZ), chumZ}, 4.0f);
-    RocketPad rocketPad({padX, Terrain::heightAt(padX, padZ), padZ});
 
     Mesh ground(Terrain::makeGround());
     const float waterLevel = 30.0f;
@@ -86,13 +82,9 @@ int main()
 
     float lastTime = (float)glfwGetTime();
 
-    float krabDoorOpen = 0.0f;
-    bool krabDoorToggle = false;
-    bool chumDoorOpen = false;
-    bool prevFPressed = false;
-    bool flyMode = false;
-    bool prevRPressed = false;
-    bool prevLPressed = false;
+    float doorOpen = 0.0f;
+    bool doorToggle = false;
+    bool fWasDown = false;
 
     while (!glfwWindowShouldClose(win))
     {
@@ -110,65 +102,35 @@ int main()
             cam.moveRight(dt);
         if (glfwGetKey(win, GLFW_KEY_A) == GLFW_PRESS)
             cam.moveRight(-dt);
-
         if (glfwGetKey(win, GLFW_KEY_Q) == GLFW_PRESS)
-        {
-            flyMode = true;
             cam.moveUp(dt);
-        }
         if (glfwGetKey(win, GLFW_KEY_E) == GLFW_PRESS)
-        {
-            flyMode = true;
             cam.moveUp(-dt);
-        }
-
-        bool rPressed = (glfwGetKey(win, GLFW_KEY_R) == GLFW_PRESS);
-        if (rPressed && !prevRPressed)
-            flyMode = false;
-        prevRPressed = rPressed;
-
-        bool fPressed = (glfwGetKey(win, GLFW_KEY_F) == GLFW_PRESS);
-        if (fPressed && !prevFPressed)
-        {
-            krabDoorToggle = !krabDoorToggle;
-            chumDoorOpen = !chumDoorOpen;
-        }
-        prevFPressed = fPressed;
-
-        bool lPressed = (glfwGetKey(win, GLFW_KEY_L) == GLFW_PRESS);
-        if (lPressed && !prevLPressed)
-            rocketPad.toggleLaunch();
-        prevLPressed = lPressed;
+        bool fDown = glfwGetKey(win, GLFW_KEY_F) == GLFW_PRESS;
+        if (fDown && !fWasDown)
+            doorToggle = !doorToggle;
+        fWasDown = fDown;
 
         glm::vec3 krabOrigin(0.0f, Terrain::heightAt(0.0f, 0.0f), 0.0f);
         float distToKrab = glm::length(cam.pos - krabOrigin);
-        float targetKrabDoor = (krabDoorToggle || distToKrab < 10.0f) ? 1.0f : 0.0f;
+        float targetDoor = (doorToggle || distToKrab < 10.0f) ? 1.0f : 0.0f;
 
         float doorSpeed = 4.0f;
-        if (krabDoorOpen < targetKrabDoor)
-            krabDoorOpen = std::min(targetKrabDoor, krabDoorOpen + dt * doorSpeed);
-        if (krabDoorOpen > targetKrabDoor)
-            krabDoorOpen = std::max(targetKrabDoor, krabDoorOpen - dt * doorSpeed);
-
-        float targetChumAngle = chumDoorOpen ? 95.0f : 0.0f;
-        chumBucket.doorAngle += (targetChumAngle - chumBucket.doorAngle) * std::min(1.0f, dt * 8.0f);
-        chumBucket.interior.screenPulse = 0.5f + 0.5f * std::sin(now * 3.0f);
-        rocketPad.update(dt);
+        if (doorOpen < targetDoor)
+            doorOpen = std::min(targetDoor, doorOpen + dt * doorSpeed);
+        if (doorOpen > targetDoor)
+            doorOpen = std::max(targetDoor, doorOpen - dt * doorSpeed);
 
         float limit = Terrain::HALF_SIZE - 2.0f;
         cam.pos.x = std::clamp(cam.pos.x, -limit, limit);
         cam.pos.z = std::clamp(cam.pos.z, -limit, limit);
-
         float floorY = Terrain::heightAt(cam.pos.x, cam.pos.z) + 1.5f;
-        if (!flyMode)
-            cam.pos.y = floorY;
-        else
-            cam.pos.y = std::clamp(cam.pos.y, floorY, waterLevel - 1.0f);
+        cam.pos.y = std::clamp(cam.pos.y, floorY, waterLevel - 1.0f);
 
         pineappleHouse.collide(cam.pos);
         rockHouse.collide(cam.pos);
         domeHouse.collide(cam.pos);
-        chumBucket.collideSmart(cam.pos, chumDoorOpen);
+        chumBucket.collide(cam.pos);
 
         int width, height;
         glfwGetFramebufferSize(win, &width, &height);
@@ -209,7 +171,8 @@ int main()
         shader.setFloat("alpha", 1.0f);
         shader.setInt("patternMode", 0);
 
-        KrustyKrab::draw(shader, cubeMesh, cylinderMesh, krabOrigin, krabDoorOpen);
+        float krabY = Terrain::heightAt(0.0f, 0.0f);
+        KrustyKrab::draw(shader, cubeMesh, cylinderMesh, krabOrigin, doorOpen);
 
         float lotX = 28.0f, lotZ = 12.0f;
         float lotY = std::max({
@@ -236,7 +199,7 @@ int main()
         pineappleHouse.draw(shader, shapes);
         rockHouse.draw(shader, shapes);
 
-        // 4) dome house (contains internal glass blending) + chum bucket + rocket pad
+        // 4) dome house (contains internal glass blending) + chum bucket
         shader.use();
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
@@ -249,10 +212,6 @@ int main()
         shader.setInt("patternMode", 0);
         chumBucket.draw(shader, shapes);
 
-        shader.setFloat("alpha", 1.0f);
-        shader.setInt("patternMode", 0);
-        rocketPad.draw(shader, shapes);
-
         // 4b) transparent krusty krab glass
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -261,7 +220,7 @@ int main()
         shader.setMat4("projection", proj);
         shader.setMat4("view", view);
         shader.setVec3("cameraPos", cam.pos);
-        KrustyKrab::drawGlass(shader, cubeMesh, krabOrigin, krabDoorOpen);
+        KrustyKrab::drawGlass(shader, cubeMesh, krabOrigin, doorOpen);
         glDepthMask(GL_TRUE);
         glDisable(GL_BLEND);
 

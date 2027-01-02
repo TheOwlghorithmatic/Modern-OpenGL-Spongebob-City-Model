@@ -5,7 +5,7 @@ in vec2 vUV;
 
 uniform vec3 objectColor;
 uniform vec3 cameraPos;
-uniform int patternMode; // 0 = normal, 1 = pineapple diamond grid, 2 = rock pattern, 3 = glass fresnel
+uniform int patternMode; // 0 = normal, 1 = pineapple diamond grid, 2 = rock pattern, 3 = glass fresnel, 4 = goldfish scales
 uniform float alpha;       // 1.0 for opaque objects, < 1.0 for glass/dome
 
 out vec4 FragColor;
@@ -27,6 +27,51 @@ float rockPattern(vec3 p) {
     return clamp(0.5 + 0.35 * n1 + 0.15 * n2, 0.0, 1.0);
 }
 
+float hash21(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+}
+
+vec3 goldfishScales(vec2 p) {
+    // تكرار قشور متراكبة (تفتح للأسفل مثل حراشف السمكة الذهبية)
+    vec2 uv = p * vec2(4.2, 5.2);
+    float row = floor(uv.y);
+    uv.x += mod(row, 2.0) * 0.5;
+    float col = floor(uv.x);
+    vec2 f = fract(uv) - vec2(0.5, 0.25);
+
+    // شكل حرشفة ممتلئة بقاعدة دائرية وحافة سفلية منحنية
+    float r = length(vec2(f.x * 1.05, f.y * 0.92));
+    float scaleFill = 1.0 - smoothstep(0.46, 0.62, r);
+
+    // ظل تراكب من الصف العلوي فوق الصف الحالي
+    float overlapShadow = smoothstep(0.05, 0.55, f.y + 0.35) * 0.38;
+
+    // خط حافة ناعم يبرز كل حرشفة بدون أن يصبح شبكة صلبة
+    float lip = smoothstep(0.50, 0.56, r) * (1.0 - smoothstep(0.56, 0.64, r));
+
+    // تدرج لوني مستوحى من السمكة الذهبية (ذهبي فاتح -> ذهبي -> برتقالي عسلي)
+    float patchNoise = sin(p.x * 1.8 + p.y * 1.2) * 0.5 + 0.5;
+    float cellJitter = (hash21(vec2(col, row)) - 0.5) * 0.26;
+    float gradT = clamp(0.65 * (1.0 - fract(p.y * 0.22)) + 0.35 * patchNoise + cellJitter, 0.0, 1.0);
+
+    vec3 deepAmber  = vec3(0.74, 0.31, 0.04);
+    vec3 richGold   = vec3(0.97, 0.66, 0.08);
+    vec3 brightGold = vec3(1.00, 0.89, 0.34);
+
+    vec3 baseScale = mix(deepAmber, richGold, smoothstep(0.0, 0.62, gradT));
+    baseScale = mix(baseScale, brightGold, smoothstep(0.55, 1.0, gradT) * 0.75);
+
+    // إضاءة محدّبة داخل كل حرشفة
+    float dome = clamp(1.0 - r * 1.35, 0.0, 1.0);
+    vec3 result = baseScale * (0.82 + 0.28 * dome);
+    result *= (1.0 - overlapShadow);
+    result = mix(result, brightGold, lip * 0.45);
+
+    return mix(result, baseScale * 0.65, (1.0 - scaleFill) * 0.55);
+}
+
 void main() {
     vec3 N = normalize(vNormal);
     vec3 lightDir = normalize(vec3(0.5, 0.8, 0.3));
@@ -42,6 +87,10 @@ void main() {
         vec3 darkRock = objectColor * 0.58;
         vec3 warmRock = mix(objectColor, vec3(0.55, 0.30, 0.28), 0.45);
         baseColor = mix(darkRock, warmRock, r);
+    } else if (patternMode == 4) {
+        vec2 scaleCoord = vec2(length(vWorldPos.xz) * 1.25 + vWorldPos.x * 0.35, vWorldPos.y * 1.15);
+        vec3 scCol = goldfishScales(scaleCoord);
+        baseColor = mix(baseColor * 0.55, scCol, 0.92);
     }
 
     vec3 lit = baseColor * (0.62 + 0.40 * smoothstep(0.45, 0.50, diff));
@@ -52,11 +101,8 @@ void main() {
         vec3 H = normalize(lightDir + V);
         float ndotv = clamp(abs(dot(N, V)), 0.0, 1.0);
 
-        // Fresnel لحافة زجاجية واضحة
         float fresnel = pow(1.0 - ndotv, 2.8);
-        // لمعة ضوئية (Specular) علوية تعطي إحساس الزجاج اللامع
         float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.9;
-        // انعكاس ثانوي خفيف على الطرف العلوي
         float rimTop = smoothstep(0.2, 0.9, N.y) * fresnel * 0.5;
 
         vec3 glassBase = vec3(0.22, 0.62, 0.94);

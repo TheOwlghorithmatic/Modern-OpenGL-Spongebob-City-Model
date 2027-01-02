@@ -472,7 +472,8 @@ void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
     const glm::vec3 windowGlow(0.72f, 0.90f, 0.86f);
     const glm::vec3 signPurple(0.58f, 0.44f, 0.72f);
 
-    const float sc = 0.55f; // جرّبي 0.50f - 0.62f حسب ذوقك
+    const float sc = 0.55f;
+    const float frontZ = 6.12f;
 
     auto pS = [&](const Mesh& mesh, glm::vec3 offset, glm::vec3 size,
                   glm::vec3 color, float tilt = 0.0f, glm::vec3 axis = {0, 0, 1}) {
@@ -482,13 +483,32 @@ void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
     sh.setInt("patternMode", 0);
     sh.setFloat("alpha", 1.0f);
 
-    // 1. جسم الدلو الرئيسي
-    pS(s.cylinder, {0.0f, 0.45f, 0.0f},  {11.6f, 0.9f,  11.6f}, bucketDark * 0.85f);
-    pS(s.cylinder, {0.0f, 5.2f,  0.0f},  {12.2f, 9.6f,  12.2f}, bucketDark);
+    // 1. قاعدة الدلو، الحافة العلوية، والجدار الخارجي المقسّم (فجوة أضيق للباب عند +Z)
+    pS(s.cylinder, {0.0f, 0.22f, 0.0f},  {11.6f, 0.45f, 11.6f}, bucketDark * 0.85f);
     pS(s.cylinder, {0.0f, 10.1f, 0.0f},  {13.0f, 0.85f, 13.0f}, bucketRim);
     pS(s.cylinder, {0.0f, 10.35f, 0.0f}, {11.0f, 0.30f, 11.0f}, innerGlow);
 
-    // 2. المقبض القوسي الأحمر (تنعيم الحلقات حتى ما يبان مُقطّع)
+    const int bodySegs = 36;
+    const float bodyR = 5.95f;
+    const float bodyH = 9.6f;
+    for (int i = 0; i < bodySegs; ++i) {
+        float deg = (360.0f / bodySegs) * i;
+        if (deg > 76.0f && deg < 104.0f) continue; // فتحة الباب للرؤية الخارجية
+        float rad = glm::radians(deg);
+        float segLen = (2.0f * 3.14159265f * bodyR) / bodySegs * 1.15f;
+        pS(s.cube, {std::cos(rad) * bodyR, 5.2f, std::sin(rad) * bodyR},
+           {0.42f, bodyH, segLen}, bucketDark, -deg, {0.0f, 1.0f, 0.0f});
+    }
+
+    // إغلاق الفتحة العلوية فوق الباب (من أعلى الباب حتى الحافة العلوية)
+    const float headerBottom = 4.00f;
+    const float headerTop    = 9.85f;
+    const float headerH      = headerTop - headerBottom;
+    const float headerMidY   = (headerBottom + headerTop) * 0.5f;
+    pS(s.cube, {0.0f, headerMidY, frontZ - 0.18f}, {4.95f, headerH, 0.90f}, bucketDark);
+    pS(s.cube, {0.0f, 9.98f, frontZ - 0.08f},     {5.55f, 0.62f, 1.12f}, bucketRim);
+
+    // 2. المقبض القوسي الأحمر
     const int handleSegs = 32;
     const float hRadius = 6.9f;
     const float hBaseY = 9.4f;
@@ -514,19 +534,20 @@ void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
     }
     pS(s.cylinder, {2.35f, fistY + 0.25f, 1.65f}, {1.1f, 2.6f, 1.1f}, gloveRed, 68.0f, {0, 0, 1});
 
-    // 4. إطار الباب الأمامي والأبواب المزدوجة
-    const float frontZ = 6.12f;
-    pS(s.cube, {0.0f, 1.95f, frontZ}, {4.35f, 3.9f, 0.55f}, doorFrame);
+    // 4. إطار الباب المفرّغ من النص + الضلفتين
+    pS(s.cube, {-2.05f, 1.95f, frontZ}, {0.35f, 3.9f, 0.45f}, doorFrame);
+    pS(s.cube, { 2.05f, 1.95f, frontZ}, {0.35f, 3.9f, 0.45f}, doorFrame);
+    pS(s.cube, { 0.00f, 3.80f, frontZ}, {4.45f, 0.35f, 0.45f}, doorFrame);
 
     auto drawDoorLeaf = [&](float sideSign) {
         float leafW = 1.85f * sc;
         float leafH = 3.55f * sc;
-        float hingeX = sideSign * 1.90f * sc;
-        glm::mat4 m = glm::translate(glm::mat4(1.0f), position + glm::vec3(hingeX, 0.15f * sc, (frontZ + 0.18f) * sc));
+        float hingeX = sideSign * 1.88f * sc;
+        glm::mat4 m = glm::translate(glm::mat4(1.0f), position + glm::vec3(hingeX, 0.15f * sc, (frontZ + 0.12f) * sc));
         m = glm::rotate(m, glm::radians(-sideSign * doorAngle), {0.0f, 1.0f, 0.0f});
         m = glm::translate(m, {-sideSign * leafW * 0.5f, leafH * 0.5f, 0.0f});
 
-        sh.setMat4("model", glm::scale(m, {leafW, leafH, 0.24f * sc}));
+        sh.setMat4("model", glm::scale(m, {leafW, leafH, 0.18f * sc}));
         sh.setVec3("objectColor", doorGreen);
         s.cube.draw();
 
@@ -536,7 +557,7 @@ void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
         sh.setVec3("objectColor", windowGlow);
         s.cylinder.draw();
 
-        glm::mat4 hm = glm::translate(m, {-sideSign * 0.62f * sc, -0.15f * sc, 0.18f * sc});
+        glm::mat4 hm = glm::translate(m, {-sideSign * 0.62f * sc, -0.15f * sc, 0.16f * sc});
         sh.setMat4("model", glm::scale(hm, {0.16f * sc, 0.45f * sc, 0.16f * sc}));
         sh.setVec3("objectColor", doorFrame);
         s.cube.draw();
@@ -544,8 +565,12 @@ void ChumBucket::draw(const Shader& sh, const Shapes& s) const {
     drawDoorLeaf(-1.0f);
     drawDoorLeaf( 1.0f);
 
-    pS(s.cube, {0.0f, 1.15f, frontZ + 0.40f}, {2.1f, 0.68f, 0.10f}, signPurple);
+    if (doorAngle < 15.0f) {
+        pS(s.cube, {0.0f, 1.15f, frontZ + 0.34f}, {2.0f, 0.60f, 0.08f}, signPurple);
+    }
 
-    // 5. لوحة CHUM BUCKET
-    pS(s.cube, {0.0f, 6.75f, frontZ + 0.08f}, {6.8f, 3.0f, 0.18f}, bucketDark * 0.92f);
-} 
+    // 5. الديكور الداخلي
+    if (showInterior) {
+        interior.draw(sh, s, position);
+    }
+}
