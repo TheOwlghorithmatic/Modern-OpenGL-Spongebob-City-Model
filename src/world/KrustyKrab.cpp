@@ -67,24 +67,8 @@ namespace {
     }
 
     void drawSideGlassNet(Shader &shader, const Mesh &cube,
-                          glm::vec3 origin, float x, float depth, float radius, float baseY,
-                          glm::vec3 glassCol, glm::vec3 netCol) {
-        const int slices = 16;
-        constexpr float PI = 3.14159265359f;
-        for (int i = 0; i < slices; ++i) {
-            float t = ((float)i + 0.5f) / slices;
-            float angle = PI * t;
-            float z = -cos(angle) * (depth * 0.5f - 0.35f);
-            float h = sin(angle) * (radius - 0.25f);
-            if (h <= 0.05f) continue;
-
-            float segDepth = (depth / slices) * 1.15f;
-            drawBox(shader, cube, origin,
-                    {x, baseY + h * 0.5f, z},
-                    {0.14f, h, segDepth},
-                    glassCol);
-        }
-
+                      glm::vec3 origin, float x, float depth, float radius, float baseY,
+                      glm::vec3 glassCol, glm::vec3 netCol) {
         const int strands = 3;
         float sideSign = (x < 0.0f) ? -1.0f : 1.0f;
         float netX = x + sideSign * 0.12f;
@@ -276,11 +260,25 @@ namespace {
         part({-0.48f, 1.38f, 1.05f}, {0.42f, 0.22f, 0.55f}, regDark);
         part({-0.48f, 1.62f, 1.20f}, {0.42f, 0.42f, 0.22f}, regDark);
     }
+
+    void drawDoorLeaf(Shader &shader, const Mesh &cube, glm::vec3 origin,
+                      glm::vec3 hingePos, float width, float height, float thickness,
+                      float angleDeg, glm::vec3 color) {
+        glm::mat4 hinge = glm::translate(glm::mat4(1.0f), origin + hingePos);
+        hinge = glm::rotate(hinge, glm::radians(angleDeg), glm::vec3(0.0f, 1.0f, 0.0f));
+
+        glm::mat4 model = glm::translate(hinge, {width * 0.5f, 0.0f, 0.0f});
+        model = glm::scale(model, {width, height, thickness});
+
+        shader.setMat4("model", model);
+        shader.setVec3("objectColor", color);
+        cube.draw();
+    }
 }
 
 namespace KrustyKrab {
 
-    void draw(Shader &shader, const Mesh &cube, const Mesh &cyl, glm::vec3 origin) {
+    void draw(Shader &shader, const Mesh &cube, const Mesh &cyl, glm::vec3 origin, float doorOpen) {
         origin.y += 0.35f;
 
         const float W = 16.0f;
@@ -350,16 +348,11 @@ namespace KrustyKrab {
         // Front planters and windows
         drawBox(shader, cube, origin, {-5.2f, 0.55f, halfD}, {4.6f, 1.1f, 0.72f}, woodDark);
         drawBox(shader, cube, origin, { 5.2f, 0.55f, halfD}, {4.6f, 1.1f, 0.72f}, woodDark);
-        drawBox(shader, cube, origin, {-5.2f, 2.35f, halfD - 0.08f}, {4.2f, 2.45f, 0.14f}, glassBlue);
-        drawBox(shader, cube, origin, { 5.2f, 2.35f, halfD - 0.08f}, {4.2f, 2.45f, 0.14f}, glassBlue);
 
         // Framed double doors and top fascia
         drawBox(shader, cube, origin, {-2.85f, wallH * 0.5f, halfD}, {0.45f, wallH, 0.55f}, woodDark);
         drawBox(shader, cube, origin, { 2.85f, wallH * 0.5f, halfD}, {0.45f, wallH, 0.55f}, woodDark);
         drawBox(shader, cube, origin, { 0.0f, wallH - 0.22f, halfD}, {5.7f, 0.44f, 0.55f}, woodDark);
-        drawBox(shader, cube, origin, { 0.0f, (wallH - 0.44f) * 0.5f, halfD}, {0.14f, wallH - 0.44f, 0.48f}, woodDark);
-        drawBox(shader, cube, origin, {-1.32f, 1.52f, halfD - 0.04f}, {2.45f, 3.04f, 0.26f}, doorBlue);
-        drawBox(shader, cube, origin, { 1.32f, 1.52f, halfD - 0.04f}, {2.45f, 3.04f, 0.26f}, doorBlue);
         drawBox(shader, cube, origin, { 0.0f, wallH + 0.28f, halfD}, {W + 0.75f, 0.56f, 0.68f}, woodDark);
 
         // Roof slats matched to the arch curve
@@ -468,6 +461,63 @@ namespace KrustyKrab {
         drawCyl(shader, cyl, origin, {6.5f, 0.55f, -3.55f}, {0.95f, 1.1f, 0.95f}, barrelCol);
         drawCyl(shader, cyl, origin, {6.5f, 0.55f, -4.65f}, {0.95f, 1.1f, 0.95f}, barrelCol);
         drawBox(shader, cube, origin, {3.4f, 0.52f, -3.45f}, {1.6f, 1.04f, 0.95f}, cabinetBlue);
+    }
+
+    void drawGlass(Shader &shader, const Mesh &cube, glm::vec3 origin, float doorOpen) {
+        origin.y += 0.35f;
+
+        const float W = 16.0f;
+        const float D = 11.0f;
+        const float wallH = 3.8f;
+        const float halfW = W * 0.5f;
+        const float halfD = D * 0.5f;
+        const float archR = 3.15f;
+        const float archBaseY = wallH - 0.1f;
+
+        glm::vec3 glassBlue = {0.52f, 0.78f, 0.92f};
+
+        shader.setInt("patternMode", 3);
+        shader.setFloat("alpha", 0.35f);
+
+        // Side arch glass panels
+        const int slices = 16;
+        constexpr float PI = 3.14159265359f;
+        float sideX[2] = {-halfW + 0.45f, halfW - 0.45f};
+        for (int s = 0; s < 2; ++s) {
+            for (int i = 0; i < slices; ++i) {
+                float t = ((float)i + 0.5f) / slices;
+                float angle = PI * t;
+                float z = -cos(angle) * (halfD - 0.35f);
+                float h = sin(angle) * (archR - 0.25f);
+                if (h <= 0.05f) continue;
+
+                float segDepth = (D / slices) * 1.15f;
+                drawBox(shader, cube, origin,
+                        {sideX[s], archBaseY + h * 0.5f, z},
+                        {0.14f, h, segDepth},
+                        glassBlue);
+            }
+        }
+
+        // Front windows
+        drawBox(shader, cube, origin, {-5.2f, 2.35f, halfD - 0.08f}, {4.2f, 2.45f, 0.14f}, glassBlue);
+        drawBox(shader, cube, origin, { 5.2f, 2.35f, halfD - 0.08f}, {4.2f, 2.45f, 0.14f}, glassBlue);
+
+        // Transparent hinged double doors
+        const float doorW = 2.45f;
+        const float doorH = 3.04f;
+        const float doorT = 0.26f;
+        const float doorY = 1.52f;
+        const float doorZ = halfD - 0.04f;
+        float swingDeg = doorOpen * 85.0f;
+
+        drawDoorLeaf(shader, cube, origin, {-2.545f, doorY, doorZ},
+                     doorW, doorH, doorT, -swingDeg, glassBlue);
+        drawDoorLeaf(shader, cube, origin, { 2.545f, doorY, doorZ},
+                     -doorW, doorH, doorT, swingDeg, glassBlue);
+
+        shader.setInt("patternMode", 0);
+        shader.setFloat("alpha", 1.0f);
     }
 
 }
