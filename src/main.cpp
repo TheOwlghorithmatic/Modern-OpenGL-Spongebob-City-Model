@@ -15,6 +15,7 @@
 #include "world/BoatLot.h"
 #include "world/GloveWorld.h"
 #include "world/RocketPad.h"
+#include "core/Sound.h"
 
 Camera cam;
 bool firstMouse = true;
@@ -70,6 +71,7 @@ int main()
     DomeHouse domeHouse({domeX, Terrain::heightAt(domeX, domeZ), domeZ}, 10.5f);
     ChumBucket chumBucket({chumX, Terrain::heightAt(chumX, chumZ), chumZ}, 4.0f);
     RocketPad rocketPad({padX, Terrain::heightAt(padX, padZ), padZ});
+    Sound rocketSound("assets/audio/rocket_bubbles.mp3");
 
     Mesh ground(Terrain::makeGround());
     const float waterLevel = 30.0f;
@@ -159,6 +161,7 @@ int main()
         if (lPressed && !prevLPressed)
             rocketPad.toggleLaunch();
         prevLPressed = lPressed;
+        rocketSound.setPlaying(rocketPad.launching);
 
         bool nPressed = (glfwGetKey(win, GLFW_KEY_N) == GLFW_PRESS);
         if (nPressed && !prevNPressed)
