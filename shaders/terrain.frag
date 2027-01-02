@@ -5,6 +5,10 @@ in vec2 vUV;
 uniform sampler2D diffuseMap;
 uniform vec3 cameraPos;
 uniform float time;
+uniform float nightFactor;
+uniform vec3 krustyLightPos;
+uniform vec3 chumLightPos;
+uniform vec3 gloveLightPos;
 out vec4 FragColor;
 
 float flowerShape(vec2 p) {
@@ -20,7 +24,6 @@ float flowerShape(vec2 p) {
     return d;
 }
 
-// one flower shadow in every 16x16 square, drifting slowly
 float flowerShadow(vec2 pos) {
     vec2 g = (pos + vec2(time * 0.4, 0.0)) / 16.0;
     vec2 cell = floor(g);
@@ -30,6 +33,7 @@ float flowerShadow(vec2 pos) {
     q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
     return 1.0 - smoothstep(-0.18, 0.18, flowerShape(q));
 }
+
 vec3 sandDetail(vec2 uv) {
     vec3 average = textureLod(diffuseMap, vec2(0.5), 12.0).rgb;
     vec2 cell = floor(uv), f = fract(uv);
@@ -60,6 +64,12 @@ float noise(vec2 p) {
     return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
 }
 
+vec3 pointLight(vec3 pos, vec3 color, float radius) {
+    float d = length(pos - vWorldPos);
+    float att = clamp(1.0 - d / radius, 0.0, 1.0);
+    return color * (att * att * 1.4);
+}
+
 void main() {
     vec3 n = normalize(vNormal);
     float diff = max(dot(n, normalize(vec3(0.5, 0.8, 0.3))), 0.0);
@@ -72,11 +82,21 @@ void main() {
     base *= 1.0 + near * (0.10 * grain + 0.08 * ripple) + 0.18 * (noise(w * 0.6) - 0.5);
     base = mix(vec3(0.50, 0.38, 0.52), base, smoothstep(0.68, 0.74, n.y));
 
-    vec3 lit = base * (0.82 + 0.20 * diff);
+    float ambient = mix(0.82, 0.16, nightFactor);
+    float diffMul = mix(0.20, 0.10, nightFactor);
+    vec3 lit = base * (ambient + diffMul * diff);
     lit = mix(lit, lit * vec3(0.35, 0.50, 0.85), smoothstep(-1.0, -10.0, vWorldPos.y));
-    lit *= 1.0 - 0.18 * flowerShadow(vWorldPos.xz) * step(0.75, n.y);
+    lit *= 1.0 - mix(0.18, 0.04, nightFactor) * flowerShadow(vWorldPos.xz) * step(0.75, n.y);
 
+    if (nightFactor > 0.01) {
+        vec3 lights = pointLight(krustyLightPos, vec3(1.0, 0.76, 0.35), 34.0)
+                    + pointLight(chumLightPos,   vec3(0.22, 0.95, 0.68), 26.0)
+                    + pointLight(gloveLightPos,  vec3(1.0, 0.38, 0.78), 42.0);
+        lit += lights * nightFactor;
+    }
+
+    vec3 fogDay   = vec3(0.17, 0.62, 0.89);
+    vec3 fogNight = vec3(0.03, 0.07, 0.16);
     float fog = smoothstep(45.0, 170.0, length(cameraPos - vWorldPos));
-    FragColor = vec4(mix(lit, vec3(0.17, 0.62, 0.89), fog), 1.0);
-   
+    FragColor = vec4(mix(lit, mix(fogDay, fogNight, nightFactor), fog), 1.0);
 }

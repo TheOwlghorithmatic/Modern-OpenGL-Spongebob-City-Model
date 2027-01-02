@@ -7,6 +7,12 @@ uniform vec3 objectColor;
 uniform vec3 cameraPos;
 uniform int patternMode; // 0 = normal, 1 = pineapple diamond grid, 2 = rock pattern, 3 = glass fresnel, 4 = goldfish scales
 uniform float alpha;       // 1.0 for opaque objects, < 1.0 for glass/dome
+uniform float nightFactor; // 0.0 = morning, 1.0 = night
+uniform vec3 emissiveColor;
+uniform float emissiveStrength;
+uniform vec3 krustyLightPos;
+uniform vec3 chumLightPos;
+uniform vec3 gloveLightPos;
 
 out vec4 FragColor;
 
@@ -34,24 +40,17 @@ float hash21(vec2 p) {
 }
 
 vec3 goldfishScales(vec2 p) {
-    // تكرار قشور متراكبة (تفتح للأسفل مثل حراشف السمكة الذهبية)
     vec2 uv = p * vec2(4.2, 5.2);
     float row = floor(uv.y);
     uv.x += mod(row, 2.0) * 0.5;
     float col = floor(uv.x);
     vec2 f = fract(uv) - vec2(0.5, 0.25);
 
-    // شكل حرشفة ممتلئة بقاعدة دائرية وحافة سفلية منحنية
     float r = length(vec2(f.x * 1.05, f.y * 0.92));
     float scaleFill = 1.0 - smoothstep(0.46, 0.62, r);
-
-    // ظل تراكب من الصف العلوي فوق الصف الحالي
     float overlapShadow = smoothstep(0.05, 0.55, f.y + 0.35) * 0.38;
-
-    // خط حافة ناعم يبرز كل حرشفة بدون أن يصبح شبكة صلبة
     float lip = smoothstep(0.50, 0.56, r) * (1.0 - smoothstep(0.56, 0.64, r));
 
-    // تدرج لوني مستوحى من السمكة الذهبية (ذهبي فاتح -> ذهبي -> برتقالي عسلي)
     float patchNoise = sin(p.x * 1.8 + p.y * 1.2) * 0.5 + 0.5;
     float cellJitter = (hash21(vec2(col, row)) - 0.5) * 0.26;
     float gradT = clamp(0.65 * (1.0 - fract(p.y * 0.22)) + 0.35 * patchNoise + cellJitter, 0.0, 1.0);
@@ -63,13 +62,20 @@ vec3 goldfishScales(vec2 p) {
     vec3 baseScale = mix(deepAmber, richGold, smoothstep(0.0, 0.62, gradT));
     baseScale = mix(baseScale, brightGold, smoothstep(0.55, 1.0, gradT) * 0.75);
 
-    // إضاءة محدّبة داخل كل حرشفة
     float dome = clamp(1.0 - r * 1.35, 0.0, 1.0);
     vec3 result = baseScale * (0.82 + 0.28 * dome);
     result *= (1.0 - overlapShadow);
     result = mix(result, brightGold, lip * 0.45);
-
     return mix(result, baseScale * 0.65, (1.0 - scaleFill) * 0.55);
+}
+
+vec3 pointLight(vec3 pos, vec3 color, float radius, vec3 N) {
+    vec3 toL = pos - vWorldPos;
+    float d = length(toL);
+    if (d < 0.0001) return vec3(0.0);
+    float att = clamp(1.0 - d / radius, 0.0, 1.0);
+    float ndl = 0.35 + 0.65 * max(dot(N, toL / d), 0.0);
+    return color * (att * att * ndl * 1.15);
 }
 
 void main() {
@@ -93,7 +99,15 @@ void main() {
         baseColor = mix(baseColor * 0.55, scCol, 0.92);
     }
 
-    vec3 lit = baseColor * (0.62 + 0.40 * smoothstep(0.45, 0.50, diff));
+    float amb = mix(0.62, 0.14, nightFactor);
+    float dif = mix(0.40, 0.14, nightFactor);
+    vec3 lit = baseColor * (amb + dif * smoothstep(0.45, 0.50, diff));
+
+    if (nightFactor > 0.01) {
+        lit += (pointLight(krustyLightPos, vec3(1.0, 0.76, 0.35), 32.0, N)
+              + pointLight(chumLightPos,   vec3(0.22, 0.95, 0.68), 24.0, N)
+              + pointLight(gloveLightPos,  vec3(1.0, 0.38, 0.78), 38.0, N)) * nightFactor;
+    }
 
     float finalAlpha = (alpha <= 0.0001) ? 1.0 : alpha;
     if (patternMode == 3) {
@@ -105,12 +119,17 @@ void main() {
         float spec = pow(max(dot(N, H), 0.0), 64.0) * 0.9;
         float rimTop = smoothstep(0.2, 0.9, N.y) * fresnel * 0.5;
 
-        vec3 glassBase = vec3(0.22, 0.62, 0.94);
-        vec3 glassEdge = vec3(0.82, 0.95, 1.0);
+        vec3 glassBase = mix(vec3(0.22, 0.62, 0.94), vec3(1.0, 0.76, 0.32), nightFactor * 0.75);
+        vec3 glassEdge = mix(vec3(0.82, 0.95, 1.0),  vec3(1.0, 0.90, 0.58), nightFactor * 0.65);
         lit = mix(glassBase, glassEdge, clamp(fresnel * 0.85 + rimTop, 0.0, 1.0)) + vec3(1.0) * spec;
-        finalAlpha = clamp(finalAlpha * 0.75 + fresnel * 0.58 + spec * 0.45, 0.14, 0.92);
+        lit += glassBase * nightFactor * 0.55; // تسرب ضوء المطعم للخارج
+        finalAlpha = clamp(finalAlpha * 0.75 + fresnel * 0.58 + spec * 0.45 + nightFactor * 0.14, 0.14, 0.92);
     }
 
+    lit += emissiveColor * emissiveStrength;
+
+    vec3 fogDay   = vec3(0.16, 0.66, 0.72);
+    vec3 fogNight = vec3(0.03, 0.07, 0.16);
     float fog = smoothstep(45.0, 170.0, length(vWorldPos - cameraPos));
-    FragColor = vec4(mix(lit, vec3(0.16, 0.66, 0.72), fog), finalAlpha);
+    FragColor = vec4(mix(lit, mix(fogDay, fogNight, nightFactor), fog), finalAlpha);
 }
