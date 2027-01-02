@@ -279,20 +279,16 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     // 2. الشجرة (جذع أعرض + جذور + أفرع + باب صغير)
     part(sh, s.cylinder, {0.0f, 2.2f, 0.0f}, {2.3f, 4.0f, 2.3f}, trunkBrown);
     part(sh, s.sphere, {0.0f, 0.65f, 0.0f}, {3.4f, 1.3f, 3.2f}, darkTrunk);
-    // جذور متفرعة على العشب
     part(sh, s.cylinder, {-1.1f, 0.55f, 0.6f}, {0.75f, 1.4f, 0.75f}, darkTrunk, 58.0f, {0.3f, 0, 1});
     part(sh, s.cylinder, {1.1f, 0.55f, 0.5f}, {0.75f, 1.4f, 0.75f}, darkTrunk, -58.0f, {-0.3f, 0, 1});
-    // أفرع علوية
     part(sh, s.cylinder, {-1.45f, 3.9f, 0.25f}, {0.92f, 2.6f, 0.92f}, trunkBrown, 38.0f, {0, 0, 1});
     part(sh, s.cylinder, {1.45f, 4.0f, -0.2f}, {0.92f, 2.6f, 0.92f}, trunkBrown, -38.0f, {0, 0, 1});
     part(sh, s.cylinder, {0.15f, 4.3f, 0.9f}, {0.82f, 2.4f, 0.82f}, trunkBrown, 28.0f, {1, 0, 0});
     part(sh, s.cylinder, {-0.35f, 4.2f, -0.9f}, {0.80f, 2.3f, 0.80f}, trunkBrown, -26.0f, {1, 0, 0});
 
-    // باب صغير عند قاعدة الجذع
-    part(sh, s.cube, {0.0f, 1.10f, 1.15f}, {0.95f, 1.45f, 0.25f}, doorWood);
-    part(sh, s.cylinder, {0.0f, 1.80f, 1.15f}, {0.95f, 0.25f, 0.95f}, doorWood, 90.0f, {1, 0, 0});
+    part(sh, s.cube, {0.0f, 1.10f, -1.15f}, {0.95f, 1.45f, 0.25f}, doorWood);
+    part(sh, s.cylinder, {0.0f, 1.80f, -1.15f}, {0.95f, 0.25f, 0.95f}, doorWood, 90.0f, {1, 0, 0});
 
-    // تاج الشجرة الكثيف (طبقات: ظل سفلي -> وسط -> قمم مضاءة)
     struct LeafPuff
     {
         glm::vec3 pos;
@@ -300,13 +296,11 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
         glm::vec3 col;
     };
     const LeafPuff puffs[] = {
-        // طبقة الظل السفلية
         {{-2.9f, 4.8f, 0.4f}, {3.2f, 2.2f, 3.0f}, leafDeep},
         {{2.8f, 4.9f, 0.3f}, {3.3f, 2.2f, 3.1f}, leafDeep},
         {{0.0f, 4.7f, 2.6f}, {3.1f, 2.1f, 2.6f}, leafDeep},
         {{-1.8f, 4.8f, -2.2f}, {3.1f, 2.1f, 3.0f}, leafDeep},
         {{1.9f, 4.9f, -2.1f}, {3.2f, 2.2f, 3.0f}, leafDeep},
-        // الطبقة الوسطى الرئيسية
         {{0.0f, 6.2f, 0.0f}, {5.2f, 3.4f, 5.0f}, leafDark},
         {{-3.3f, 5.8f, 0.9f}, {3.4f, 2.5f, 3.2f}, leafDark},
         {{3.3f, 5.9f, -0.5f}, {3.5f, 2.6f, 3.3f}, leafMid},
@@ -314,7 +308,6 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
         {{2.3f, 6.2f, 1.8f}, {3.2f, 2.4f, 3.1f}, leafMid},
         {{-1.1f, 5.9f, 2.4f}, {3.0f, 2.2f, 2.8f}, leafMid},
         {{1.2f, 6.1f, -2.4f}, {3.1f, 2.3f, 2.9f}, leafDark},
-        // الطبقة العلوية المضاءة
         {{-1.4f, 7.3f, 0.6f}, {3.1f, 2.3f, 2.9f}, leafMid},
         {{1.5f, 7.4f, -0.3f}, {3.2f, 2.4f, 3.0f}, leafLight},
         {{0.1f, 7.9f, 0.4f}, {3.6f, 2.4f, 3.4f}, leafLight},
@@ -326,7 +319,7 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
         part(sh, s.sphere, p.pos, p.sc, p.col);
     }
 
-    // 3. دولاب / عجلة جانبية داخل القبة (يسار الشجرة، مرفوع فوق العشب)
+    // 3. دولاب / عجلة جانبية داخل القبة
     const glm::vec3 wheelCenter(-4.6f, 2.15f, 0.8f);
     part(sh, s.cylinder, {wheelCenter.x, 1.25f, wheelCenter.z}, {0.24f, 1.7f, 0.24f}, wheelGrey);
     const int wSegs = 16;
@@ -345,15 +338,16 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
         }
     }
 
-    // 4. البوابة النصف أسطوانية (ملزوقة بحافة القبة + واجهة باب واضحة)
-    // 4. البوابة النصف أسطوانية (في الواجهة الأمامية على خط البيوت والممرات)
-    const float gateYaw = 0.0f;
+    // 4. البوابة النصف أسطوانية (مدورة 180 درجة لتواجه الشارع)
+    const float gateYaw = 180.0f;
     const float gateR = 2.15f;
     const float gateLen = 3.6f;
     const glm::vec3 gateBase(0.25f, 0.02f, 11.5f);
 
-    glm::mat4 gateMat = glm::translate(glm::mat4(1.0f), position + gateBase);
-    gateMat = glm::rotate(gateMat, glm::radians(gateYaw), {0.0f, 1.0f, 0.0f});
+    glm::mat4 domeRot = glm::translate(glm::mat4(1.0f), position);
+    domeRot = glm::rotate(domeRot, glm::radians(gateYaw), {0.0f, 1.0f, 0.0f});
+
+    glm::mat4 gateMat = glm::translate(domeRot, gateBase);
 
     auto drawGateCyl = [&](glm::vec3 localOffset, glm::vec3 size, glm::vec3 col, float tilt = 0.0f, glm::vec3 axis = {0, 0, 1}) {
         glm::mat4 m = glm::translate(gateMat, localOffset);
@@ -375,7 +369,6 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     const float zFront = gateLen * 0.5f;
     const float zBack  = -gateLen * 0.5f;
 
-    // قوس الإطار الأمامي والخلفي (أقواس متصلة بدون تقطّع واضح)
     for (int i = 0; i <= arcSegs; ++i) {
         float deg = (180.0f * i) / arcSegs;
         float rad = glm::radians(deg);
@@ -385,25 +378,23 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
         drawGateCyl({x, y, zFront}, {0.46f, 0.55f, 0.46f}, frameBlue, deg - 90.0f, {0, 0, 1});
         drawGateCyl({x, y, zBack},  {0.46f, 0.55f, 0.46f}, frameBlue, deg - 90.0f, {0, 0, 1});
 
-        // أضلاع طولية خفيفة على طول النفق
         if (i % 4 == 0) {
             drawGateCube({x, y, 0.0f}, {0.16f, 0.16f, gateLen}, frameBlue * 0.86f, deg - 90.0f, {0, 0, 1});
         }
     }
 
-    // أعمدة/قواعد جانبية للبوابة حتى تنزل للأرض بثبات
     drawGateCube({-gateR, 0.45f, zFront}, {0.44f, 0.95f, 0.44f}, frameBlue * 0.88f);
     drawGateCube({ gateR, 0.45f, zFront}, {0.44f, 0.95f, 0.44f}, frameBlue * 0.88f);
     drawGateCube({-gateR, 0.45f, zBack},  {0.44f, 0.95f, 0.44f}, frameBlue * 0.88f);
     drawGateCube({ gateR, 0.45f, zBack},  {0.44f, 0.95f, 0.44f}, frameBlue * 0.88f);
 
-    // تفاصيل الباب داخل الواجهة الأمامية (إطار + ضلفتين + عارضة علوية)
     const glm::vec3 doorCol = frameBlue * 0.76f;
     drawGateCube({-0.55f, 1.05f, zFront - 0.05f}, {0.14f, 2.05f, 0.16f}, doorCol);
     drawGateCube({ 0.55f, 1.05f, zFront - 0.05f}, {0.14f, 2.05f, 0.16f}, doorCol);
-    drawGateCube({ 0.00f, 1.05f, zFront - 0.05f}, {0.12f, 2.05f, 0.16f}, doorCol); // فاصل الضلفتين
+    drawGateCube({ 0.00f, 1.05f, zFront - 0.05f}, {0.12f, 2.05f, 0.16f}, doorCol);
     drawGateCube({ 0.00f, 1.65f, zFront - 0.05f}, {gateR * 1.65f, 0.14f, 0.16f}, doorCol);
     drawGateCube({ 0.00f, 0.95f, zFront - 0.05f}, {gateR * 1.65f, 0.12f, 0.16f}, doorCol);
+
     // ممر الحجارة أمام البوابة الزجاجية مباشرة (يُرسَم قبل الأجزاء الشفافة)
     const float pathStartZ = gateBase.z + gateLen * 0.5f + 0.9f;
     const glm::vec2 pathOffsets[] = {
@@ -416,24 +407,24 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
     for (int i = 0; i < 5; ++i)
     {
         glm::vec3 localP(gateBase.x + pathOffsets[i].x, 0.04f, pathStartZ + pathOffsets[i].y);
-        glm::mat4 pm = glm::translate(glm::mat4(1.0f), position + localP);
-        pm = glm::rotate(pm, glm::radians(gateYaw), {0.0f, 1.0f, 0.0f});
+        glm::mat4 pm = glm::translate(domeRot, localP);
 
         sh.setMat4("model", glm::scale(pm, {2.1f, 0.08f, 1.55f}));
         sh.setVec3("objectColor", pathBorder);
         s.cube.draw();
 
-        sh.setMat4("model", glm::translate(glm::mat4(1.0f), {0.0f, 0.02f, 0.0f}) * glm::scale(pm, {1.75f, 0.08f, 1.25f}));
+        glm::mat4 innerPm = glm::translate(pm, {0.0f, 0.02f, 0.0f});
+        sh.setMat4("model", glm::scale(innerPm, {1.75f, 0.08f, 1.25f}));
         sh.setVec3("objectColor", pathColor);
         s.cube.draw();
     }
+
     // 5. الأجزاء الشفافة
     GLboolean prevBlend = glIsEnabled(GL_BLEND);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glDepthMask(GL_FALSE);
 
-    // غلاف زجاجي أزرق للنفق النصف أسطواني (متصل مع القبة)
     sh.setInt("patternMode", 3);
     sh.setFloat("alpha", 0.28f);
     for (int i = 0; i < arcSegs; ++i) {
@@ -447,7 +438,6 @@ void DomeHouse::draw(const Shader &sh, const Shapes &s) const
         drawGateCube({x, y, 0.0f}, {segArcLen * 1.12f, 0.10f, gateLen - 0.10f}, frameBlue, midDeg - 90.0f, {0, 0, 1});
     }
 
-    // القبة الزجاجية الرئيسية
     sh.setFloat("alpha", 0.22f);
     part(sh, s.sphere, {0.0f, domeRadius * 0.24f, 0.0f},
          {domeRadius * 2.08f, domeRadius * 1.98f, domeRadius * 2.08f}, frameBlue);

@@ -60,11 +60,16 @@ int main()
     Mesh coneMesh(Primitives::makeCone());
     Shapes shapes{cubeMesh, cylinderMesh, sphereMesh, coneMesh};
 
+    // Lane A (back/north): Pineapple (stays), Chum Bucket (was Patrick), Rock (was Dome)
     float pineappleX = -46.0f, pineappleZ = -31.0f;
-    float rockX = -33.0f, rockZ = -33.0f;
-    float domeX = -15.0f, domeZ = -33.0f;
-    float chumX = -30.0f, chumZ = -10.0f;
-    float padX = 28.0f, padZ = -22.0f;
+    float chumX      = -33.0f, chumZ      = -33.0f;
+    float rockX      = -15.0f, rockZ      = -33.0f;
+
+    // Lane B (opposing): Sandy stays at (-26, -6), Krusty Krab sits on the other side of her at (-6, -6)
+    float domeX = -26.0f, domeZ = -6.0f;
+    float krabX = -6.0f,  krabZ = -6.0f;
+
+    float padX = 36.0f, padZ = -22.0f;
 
     PineappleHouse pineappleHouse({pineappleX, Terrain::heightAt(pineappleX, pineappleZ), pineappleZ});
     RockHouse rockHouse({rockX, Terrain::heightAt(rockX, rockZ), rockZ});
@@ -127,6 +132,7 @@ int main()
             flyMode = true;
             cam.moveUp(-dt);
         }
+
         // Look around with arrow keys (no mouse needed)
         float lookSpeed = 600.0f * dt;
         float xoff = 0.0f;
@@ -171,7 +177,7 @@ int main()
         float targetNight = nightMode ? 1.0f : 0.0f;
         nightFactor += (targetNight - nightFactor) * std::min(1.0f, dt * 2.5f);
 
-        glm::vec3 krabOrigin(0.0f, Terrain::heightAt(0.0f, 0.0f), 0.0f);
+        glm::vec3 krabOrigin(krabX, Terrain::heightAt(krabX, krabZ), krabZ);
         float distToKrab = glm::length(cam.pos - krabOrigin);
         float targetKrabDoor = (krabDoorToggle || distToKrab < 10.0f) ? 1.0f : 0.0f;
 
@@ -201,7 +207,7 @@ int main()
         domeHouse.collide(cam.pos);
         chumBucket.collideSmart(cam.pos, chumDoorOpen);
 
-        float lotX = 28.0f, lotZ = 12.0f;
+        float lotX = 60.0f, lotZ = 20.0f;
         float lotY = std::max({
             Terrain::heightAt(lotX, lotZ),
             Terrain::heightAt(lotX - 16.0f, lotZ - 12.0f),
@@ -212,7 +218,7 @@ int main()
             Terrain::heightAt(lotX + 3.1f, lotZ + 8.8f)
         }) + 0.60f;
 
-        float gloveX = 12.0f, gloveZ = -42.0f;
+        float gloveX = 50.0f, gloveZ = -42.0f;
         float gloveY = std::max({
             Terrain::heightAt(gloveX, gloveZ),
             Terrain::heightAt(gloveX - 18.0f, gloveZ - 14.0f),
@@ -221,7 +227,6 @@ int main()
             Terrain::heightAt(gloveX + 18.0f, gloveZ + 14.0f)
         }) + 0.5f;
 
-        // مصادر إضاءة خارجية (فوق/أمام المباني وليس داخلها)
         glm::vec3 krustyLightPos = krabOrigin + glm::vec3(0.0f, 8.8f, 8.5f);
         glm::vec3 chumLightPos   = glm::vec3(chumX, Terrain::heightAt(chumX, chumZ) + 8.2f, chumZ + 7.5f);
         glm::vec3 gloveLightPos  = glm::vec3(gloveX, gloveY + 9.0f, gloveZ + 6.0f);
