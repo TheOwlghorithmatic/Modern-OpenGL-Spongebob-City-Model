@@ -41,9 +41,14 @@ public:
     void draw(const Shader& sh, const Shapes& s) const override;
 };
 
+#include "ChumBucketInterior.h"
+
 class ChumBucket : public House {
 public:
     using House::House;
-    float doorAngle = 0.0f; // زاوية فتح الأبواب (للتفاعل لاحقاً)
+    float doorAngle = 0.0f;
+    bool showInterior = true;
+    ChumBucketInterior interior;
     void draw(const Shader& sh, const Shapes& s) const override;
+    void collideSmart(glm::vec3& p, bool doorOpen) const;
 };
